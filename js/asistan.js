@@ -12,7 +12,7 @@ function localGeminiFallback(question) {
   if (q.includes("imar") || q.includes("taks") || q.includes("kaks")) {
     return "TAKS taban alanı katsayısını, KAKS (Emsal) toplam inşaat alanını belirler. Örneğin 1.420 m² arsada KAKS 1.40 ile 1.988 m² toplam inşaat alanı hesaplanır. Ayrıntı için İmar Durumu aracını açabilirsiniz.";
   }
-  return "Saray Emlak Gayrimenkul AI Asistanı hazır. Ada/parsel sorgusu, TAKS/KAKS hesabı, Amasya ve Türkiye geneli emsal fiyat analizi veya sanal drone videosu hakkında soru sorabilirsiniz. (Canlı Gemini API için Node sunucusunu GEMINI_API_KEY ile başlatın.)";
+  return "Saray Emlak Gayrimenkul AI Asistanı hazır. Ada/parsel sorgusu, TAKS/KAKS hesabı, Amasya ve Türkiye geneli emsal fiyat analizi veya sanal drone videosu hakkında soru sorabilirsiniz.";
 }
 
 export function initAsistan() {
@@ -32,9 +32,19 @@ export function initAsistan() {
     <div class="asistan-head">
       <div>
         <strong>Saray Emlak AI Asistan</strong>
-        <small>Gemini API destekli parsel &amp; imar danışmanı</small>
+        <small>Multi-Provider Failover (Gemini · Groq · OpenRouter)</small>
       </div>
       <button type="button" class="asistan-close" aria-label="Kapat">✕</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:var(--s1);border-bottom:1px solid var(--line);font-size:12px;">
+      <label for="asistan-provider" style="font-weight:700;color:var(--ink-3);">Sağlayıcı:</label>
+      <select id="asistan-provider" style="border:1px solid var(--line-2);border-radius:8px;padding:4px 8px;font-size:12px;background:var(--paper);color:var(--ink-1);">
+        <option value="auto">Auto Failover</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="groq">Groq</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="pollinations">Pollinations</option>
+      </select>
     </div>
     <div class="asistan-chips">
       <button type="button" class="asistan-chip" data-q="Amasya 124/12 parsel analizi nedir?">Amasya 124/12 analiz</button>
@@ -56,11 +66,18 @@ export function initAsistan() {
   const msgBox = panel.querySelector("#asistan-messages");
   const form = panel.querySelector("#asistan-form");
   const input = panel.querySelector("#asistan-input");
+  const providerSel = panel.querySelector("#asistan-provider");
 
-  const appendMsg = (text, role) => {
+  const appendMsg = (text, role, meta = "") => {
     const div = document.createElement("div");
     div.className = `asistan-msg ${role}`;
     div.textContent = text;
+    if (meta) {
+      const small = document.createElement("small");
+      small.style.cssText = "display:block;margin-top:6px;font-size:10px;opacity:0.65;";
+      small.textContent = meta;
+      div.appendChild(small);
+    }
     msgBox.appendChild(div);
     msgBox.scrollTop = msgBox.scrollHeight;
     return div;
@@ -77,17 +94,28 @@ export function initAsistan() {
       const res = await fetch("/api/asistan/sor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ soru: clean })
+        body: JSON.stringify({ soru: clean, provider: providerSel.value })
       });
       if (res.ok) {
         const data = await res.json();
+        const badge = data.provider === "local-fallback"
+          ? `🛡️ Yerel Yedek · ${data.latencyMs ?? 0}ms`
+          : `⚡ ${data.provider}${data.cached ? " (önbellek)" : ""} · ${data.latencyMs ?? 0}ms`;
         loading.textContent = data.yanit || localGeminiFallback(clean);
+        const small = document.createElement("small");
+        small.style.cssText = "display:block;margin-top:6px;font-size:10px;opacity:0.65;";
+        small.textContent = badge;
+        loading.appendChild(small);
         return;
       }
     } catch {
       // Static mode fallback
     }
     loading.textContent = localGeminiFallback(clean);
+    const small = document.createElement("small");
+    small.style.cssText = "display:block;margin-top:6px;font-size:10px;opacity:0.65;";
+    small.textContent = "🛡️ Statik Yerel Yedek";
+    loading.appendChild(small);
   }
 
   fab.addEventListener("click", () => {

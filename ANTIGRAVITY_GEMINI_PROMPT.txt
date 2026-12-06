@@ -1,50 +1,61 @@
-GOREV: Antigravity IDE icinde Google AI (Gemini API) kullanarak Saray Emlak Gayrimenkul markasi icin parselx.com benzeri uctan uca bir 3B Parsel Sorgu, Imar Analizi, Emsal Fiyatlama ve Sanal Drone Videosu PropTech web platformu gelistir.
+GOREV: Antigravity IDE icinde Google AI (Gemini API) ve Multi-Provider Failover mimarisi kullanarak Saray Emlak Gayrimenkul markasi icin parselx.com benzeri uctan uca bir 3B Parsel Sorgu, Imar Analizi, Emsal Fiyatlama ve Sanal Drone Videosu PropTech web platformu gelistir.
 
-1. MIMARI VE TEKNOLOJI YIGINI (REVERSE ENGINEERING BULGULARI)
-- Frontend: Hafif, hizli, framework bagimliligi olmayan moduler HTML5 + CSS3 Custom Properties + ES Modules (JS). Harita motoru olarak acik kaynak MapLibre GL JS v4 (3B pitch/bearing, Esri World Imagery uydu + OpenStreetMap katmanlari) kullan.
-- Backend & Google AI: Node.js ESM sunucusu (server/gemini-server.mjs) uzerinden Google Gemini API (gemini-2.5-flash) entegrasyonu kur. API anahtarini asla koda gomme; process.env.GEMINI_API_KEY uzerinden oku.
+1. REVERSE ENGINEERING TEMELLI MIMARI VE TEKNOLOJI YIGINI
+- Frontend: Framework bagimliligi olmayan, yuksek performansli moduler HTML5 + CSS3 Custom Properties + ES Modules (JS).
+- Harita Motoru: Acik kaynak MapLibre GL JS v4 (3B pitch 0-52 derece, bearing, Esri World Imagery uydu katmani + OpenStreetMap sokak katmani + GeoJSON parsel poligonlari).
+- Backend & AI Failover Motoru: Node.js ESM sunucusu (server/gemini-server.mjs + server/failover-engine.mjs). Harici paket gerektirmez, yerlesik fetch ve AbortSignal.timeout kullanir.
+- Guvenlik Kurali: Hicbir API anahtari koda gomulmez; tum anahtarlar process.env uzerinden (.env.example referansiyla) okunur.
+
+2. MULTI-PROVIDER FAILOVER VE CIRCUIT BREAKER MIMARISI
+Yapay zeka asistani tek bir modele bagimli kalmamalidir. server/failover-engine.mjs icinde asagidaki failover zincirini kur:
+- Saglayici Zinciri (Sirali Devralma):
+  1) gemini (GEMINI_API_KEY, model: gemini-2.5-flash, timeout: 6500ms)
+  2) groq (GROQ_API_KEY, model: llama-3.3-70b-versatile, timeout: 5000ms)
+  3) openrouter (OPENROUTER_API_KEY, model: google/gemini-2.0-flash-exp:free, timeout: 5000ms)
+  4) cerebras (CEREBRAS_API_KEY, model: llama3.1-8b, timeout: 3500ms)
+  5) deepseek (DEEPSEEK_API_KEY, model: deepseek-chat, timeout: 4500ms)
+  6) pollinations (Anahtarsiz yedek: https://text.pollinations.ai/openai, timeout: 5500ms)
+  7) local-fallback (Cevrimdisi deterministik Saray Emlak Turkce emlak/imar yanit motoru)
+- Circuit Breaker & Onbellek:
+  - Her saglayici icin ardisik 2 hatada devreyi 60 saniye OPEN durumuna al.
+  - Global yanit suresi butcesini 20.000ms ile sinirla.
+  - Ayni soru+saglayici isteklerini 60 saniye bellek ici LRU/TTL onbelleginde tut.
 - API Uc Noktalari:
-  POST /api/asistan/sor -> Parsel, 3194 Imar Kanunu, TAKS/KAKS ve emsal degerleme sorularina Gemini yaniti uretir.
-  GET /api/oturum -> Oturum ve Gemini baglanti durumunu doner.
+  - POST /api/asistan/sor -> { soru, provider } alir; { yanit, provider, latencyMs, cached, attempts } doner.
+  - GET /api/failover/status -> Tum saglayicilarin yapilandirma, circuit_open ve timeout durumunu JSON doner.
+  - GET /api/oturum -> Marka ve aktif failover saglayici listesini doner.
 
-2. TASARIM SISTEMI VE RENK TOKENLARI
-- Ana Marka Rengi (Navy): #14305A
-- Ikincil Lacivert: #4D6A96
+3. TASARIM SISTEMI VE RENK TOKENLARI (css/tokens.css)
+- Ana Marka Rengi (Navy): #14305A | Ikincil Lacivert: #4D6A96
 - Vurgu / CTA Rengi (Turuncu): #F08A3C
-- Koyu Gece Zemini: #0D1D38
-- Acik Sayfa Zemini: #F2F3F7, Kart Zemini: #FFFFFF
+- Koyu Gece Zemini: #0D1D38 | Acik Sayfa Zemini: #F2F3F7 | Kart Zemini: #FFFFFF
 - Metin Renkleri: #0F1D33 (birincil), #3E4C66 (ikincil), #5B6880 (ucuncul)
-- Parsel Poligon Renkleri: Dolgu #E31A1C, Cizgi #FFEDA0, Dis Kontur #800026
+- Parsel Poligon Renkleri: Dolgu #E31A1C (opacity 0.42), Cizgi #FFEDA0 (3px), Kontur #800026
 - Durum Renkleri: Basari #11795F, Uyari #8A5A00, Risk #B3263E, WhatsApp Yesili #1FAF56
-- Tipografi: SF Pro Display / Segoe UI / Roboto sistem font yigini, H1 64-68px (-0.022em tracking), kart yaricapi 14px, buton yaricapi 12px, maksimum sayfa genisligi 1200px.
+- Tipografi: SF Pro Display / Segoe UI / Roboto sistem font yigini, H1 64px (-0.022em tracking), kart yaricapi 14px, buton yaricapi 12px, maksimum sayfa genisligi 1200px.
 
-3. SAYFALAR VE MODULLER
+4. SAYFALAR VE MODULLER
 A) index.html (Ana Vitrin):
-   - Sticky ust bar: Saray Emlak Gayrimenkul SVG logosu, Harita, Imar Durumu, Fiyat Analizi acilir menusu, Hizmetler acilir menusu, Mobil cekmece.
-   - Hero: Sol tarafta ada/parsel arama cubugu, "Haritada kesfedin" lacivert CTA karti, 81 il / 973 ilce istatistikleri; sag tarafta 3 egimli dikey telefon onizlemesi (Muhur, Buz, Simsek).
-   - Referans seridi ve "Tek uretim, her platform" rozet hapi.
-   - 3B Harita vitrin karti ve katman cipleri (Imar plani, Cevre duzeni, 3B arazi, Deprem ve fay, Yol cephesi, Piyasa ve ihale).
-   - Koyu Studyo vitrin bolumu (Sanal Drone 9:16 ve 360 Tur kartlari).
-   - Ucretsiz arsa tanitim videosu ve canli ihale istatistik cubuk grafigi (12.632 ihale).
-   - 3 Adimda Nasil Calisir (Bulun, Gorun, Paylasin) ve Kimler Kullaniyor (Emlak Danismanlari, Arsa Sahipleri, Yatirimcilar).
-   - Yesil WhatsApp AI Robot banneri, Il/Ilce rehber cipleri ve koyu alt CTA bandi.
+   - Sticky ust bar: Saray Emlak Gayrimenkul SVG logosu, Harita, Imar Durumu, Fiyat Analizi ve Hizmetler acilir menuleri, mobil cekmece.
+   - Hero: Ada/parsel arama cubugu (harita.html?q= yonlendirmeli), lacivert "Haritada kesfedin" CTA karti, 81 il / 973 ilce istatistikleri ve sagda 3 egimli dikey telefon onizlemesi (Muhur, Buz, Simsek).
+   - Referans seridi, "Tek uretim, her platform" rozet hapi, 3B Harita vitrin karti ve katman cipleri.
+   - Koyu Studyo vitrin bolumu (Sanal Drone 9:16 ve 360 Tur), Ucretsiz video + 12.632 ihale cubuk grafigi, 3 Adimda Nasil Calisir, Kimler Kullaniyor (Emlak Danismanlari, Arsa Sahipleri, Yatirimcilar), Yesil WhatsApp Robot banneri, Il/Ilce rehber cipleri ve koyu alt CTA bandi.
 
-B) harita.html (3B Parsel Harita Studyosu):
-   - Tam ekran MapLibre GL JS uydu haritasi, sol ustte yuzen arama kutusu, Katmanlar/Sorgulanan Parseller haplari ve "Parseli bulun" formu (Il -> Ilce -> Mahalle -> Ada/Parsel).
-   - "Haritaya dokununca sorgula" anahtari ve GeoJSON kirmizi/sari parsel poligonlari.
-   - Secilen parsel icin Parsel Karnesi: Alan (m2), Nitelik, Imar Durumu, TAKS/KAKS, Maksimum Insaat Alani, Tahmini Deger, IQR Emsal Bandi, Deprem/Fay/Egim rozetleri ve "Sanal Drone Videosu Olustur" butonu.
-   - Sag tarafta 3B aci (pitch 0 <-> 52 derece), yakinlastirma ve Uydu/Harita altlik degistirici.
+B) harita.html & js/harita.js (3B Parsel Harita Studyosu):
+   - Tam ekran MapLibre GL JS uydu haritasi, sol ustte yuzen arama kutusu, Katmanlar ve Sorgulanan Parseller haplari, "Parseli bulun" formu (Il -> Ilce -> Mahalle -> Ada/Parsel).
+   - "Haritaya dokununca sorgula" anahtari ve tiklanan parsel icin Parsel Karnesi (Alan, Nitelik, Imar, TAKS/KAKS, Maksimum Insaat Alani, Tahmini Deger, IQR Emsal Bandi, Deprem/Fay/Egim rozetleri).
+   - Sagda 3B aci (pitch 0 <-> 52 derece), yakinlastirma ve Uydu/Harita altlik degistirici.
 
 C) drone.html (Sanal Drone Videosu Studyosu):
-   - HTML5 Canvas uzerinde 9:16 dikey parsel etrafinda donen 3B kamera simulasyonu, Muhur/Buz/Simsek tema secimi, Saray Emlak iletisim karti (outro) ve Gemini tabanli otomatik Turkce seslendirme metni.
+   - HTML5 Canvas uzerinde 9:16 dikey parsel etrafinda donen 3B kamera simulasyonu, Muhur/Buz/Simsek tema secimi, Saray Emlak iletisim karti (outro) ve otomatik Turkce seslendirme metni.
 
 D) imar-durumu.html & fiyat-analizi.html:
-   - Etkilesimli TAKS/KAKS hesaplayici ve IQR emsal degerleme ekrani.
+   - Etkilesimli 3194 Imar Kanunu TAKS/KAKS hesaplayici ve IQR emsal degerleme modulu.
 
-E) js/asistan.js (Yuzen Gemini AI Asistan):
-   - Sag alt kosede acilir sohbet penceresi; hazir soru cipleri ile parsel/imar/video sorularini /api/asistan/sor uzerinden Gemini API'ye gonderir, sunucu yoksa yerel akilli yanit mekanizmasina duser.
+E) js/asistan.js (Yuzen Multi-Provider AI Asistan):
+   - Sag alt kosede acilir sohbet penceresi; saglayici secici (Auto Failover, Gemini, Groq, OpenRouter, Pollinations), hazir soru cipleri ve her yanitin altinda hangi saglayicinin kac ms'de yanit verdigini gosteren rozet.
 
-4. DOGRULAMA KRITERLERI
-- Tum sayfalar 1280px masaustu ve 375px mobil genislikte yatay tasma olmadan calismali.
-- Konsol hatasi ve kirik gorsel/link bulunmamali.
-- Harita uzerinde parsel secildiginde kamera ucusu (flyTo) ve Parsel Karnesi sorunsuz acilmali.
+5. DOGRULAMA VE TESLIM KRITERLERI
+- Playwright ile 1280px genislikte yatay tasma olmamali, MapLibre 3B kanvasi sorunsuz acilmali.
+- GET /api/failover/status ve POST /api/asistan/sor 200 OK JSON donmeli.
+- Tum proje masaustune kaydedilmeli ve public GitHub reposuna push edilmelidir.
