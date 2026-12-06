@@ -1,0 +1,12 @@
+{
+  "name": "saray-emlak-parsel",
+  "version": "1.0.0",
+  "description": "Saray Emlak Gayrimenkul - 3B Parsel Sorgu, İmar Planı, Fiyat Analizi ve Sanal Drone Videosu Platformu",
+  "type": "module",
+  "scripts": {
+    "start": "node server/gemini-server.mjs",
+    "dev": "node server/gemini-server.mjs"
+  },
+  "keywords": ["proptech", "tkgm", "parsel", "imar", "gemini", "maplibre", "saray-emlak"],
+  "license": "MIT"
+}
