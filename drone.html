@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sanal Drone Videosu Stüdyosu · Saray Emlak Gayrimenkul</title>
+  <title>Sanal Drone Videosu &amp; FFmpeg Stüdyosu · Saray Emlak Gayrimenkul</title>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/main.css" />
   <style>
-    .studio-wrap { padding: 32px 0 56px; display: grid; grid-template-columns: 1fr 420px; gap: 28px; align-items: start; }
-    .studio-box { background: var(--s1); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: var(--e2); }
-    .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 20px; }
-    .preset-btn { padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--paper); font-weight: 700; cursor: pointer; }
+    .studio-wrap { padding: 32px 0 56px; display: grid; grid-template-columns: 1fr 400px; gap: 24px; align-items: start; }
+    .studio-box { background: var(--s1); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: var(--e2); }
+    .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 16px; }
+    .preset-btn { padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--paper); font-weight: 700; font-size: 12px; cursor: pointer; }
     .preset-btn.active { border-color: var(--orange); background: var(--hot-soft); color: var(--hot-yazi); }
-    .canvas-stage { background: var(--night); border-radius: 22px; padding: 20px; display: grid; place-items: center; box-shadow: var(--e4); }
-    canvas#drone-canvas { border-radius: 16px; max-width: 100%; background: #0B162C; }
-    @media (max-width: 920px) { .studio-wrap { grid-template-columns: 1fr; } }
+    .canvas-stage { background: var(--night); border-radius: 22px; padding: 18px; display: grid; place-items: center; box-shadow: var(--e4); }
+    canvas#drone-canvas { border-radius: 14px; max-width: 100%; height: auto; background: #0B162C; }
+    @media (max-width: 920px) { .studio-wrap { grid-template-columns: 1fr; } .preset-grid { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
 <body>
@@ -24,39 +24,89 @@
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
         <span>Saray Emlak</span><small>Drone Stüdyo</small>
       </a>
-      <nav class="main-nav">
+      <nav class="main-nav" aria-label="Site">
         <a href="harita.html">Harita</a>
         <a href="imar-durumu.html">İmar Durumu</a>
         <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
         <a href="drone.html" class="active">Drone Stüdyo</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
       </nav>
-      <div class="header-actions"><a href="harita.html" class="btn btn-primary btn-sm">3B Haritaya Dön</a></div>
+      <div class="header-actions">
+        <a href="harita.html" class="btn btn-primary btn-sm">3B Harita</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
     </div>
   </header>
 
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
+
   <main class="container studio-wrap">
     <div class="studio-box">
-      <span class="eyebrow">SANAL DRONE VİDEOSU &amp; 360° TUR</span>
-      <h1 style="margin:0 0 8px;font-size:30px;">Arsanız için 20 saniyelik tanıtım videosu</h1>
-      <p style="color:var(--ink-2);margin:0 0 20px;">Parsel seçin, görünüm temasını belirleyin ve Saray Emlak Gayrimenkul iletişim kartlı sanal drone önizlemesini anında oynatın.</p>
+      <span class="eyebrow">SANAL DRONE VİDEOSU · 9:16 / 1:1 / 16:9 · FFMPEG</span>
+      <h1 style="margin:0 0 8px;font-size:28px;">Parsel Yörünge Simülasyonu &amp; Export</h1>
+      <p style="color:var(--ink-2);margin:0 0 16px;font-size:14px;">
+        Parselinizi, en-boy oranını (9:16 dikey, 1:1 kare, 16:9 yatay) ve temasını seçin; Saray Emlak outro kartlı 60fps FFmpeg profilini ve AI seslendirme metnini anında üretin.
+      </p>
 
       <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel Seçimi</label>
-      <select id="drone-parcel-sel" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 18px;"></select>
+      <select id="drone-parcel-sel" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 14px;"></select>
+
+      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Format / En-Boy Oranı</label>
+      <div class="seg-tabs" style="display:flex;margin:6px 0 14px;">
+        <button type="button" class="seg-tab active" data-aspect="9:16">9:16 Dikey</button>
+        <button type="button" class="seg-tab" data-aspect="1:1">1:1 Kare</button>
+        <button type="button" class="seg-tab" data-aspect="16:9">16:9 Yatay</button>
+      </div>
 
       <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Görünüm Teması</label>
       <div class="preset-grid">
         <button type="button" class="preset-btn active" data-theme="muhur">Mühür</button>
         <button type="button" class="preset-btn" data-theme="buz">Buz</button>
         <button type="button" class="preset-btn" data-theme="simsek">Şimşek</button>
+        <button type="button" class="preset-btn" data-theme="tur360">360° Tur</button>
       </div>
 
-      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Danışman İletişim Kartı (Outro)</label>
-      <input type="text" id="agent-name" value="Saray Emlak Gayrimenkul · Amasya" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 10px;" />
-      <input type="text" id="agent-phone" value="+90 358 000 00 00" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin-bottom:18px;" />
+      <div class="grid-2-resp" style="gap:10px;margin-bottom:14px;">
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Danışman / Ofis (Outro)</label>
+          <input type="text" id="agent-name" value="Saray Emlak Gayrimenkul · Amasya" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Telefon &amp; Seslendirme Dili</label>
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <input type="text" id="agent-phone" value="+90 358 000 00 00" style="flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);" />
+            <select id="voice-lang" style="padding:9px 8px;border-radius:10px;border:1px solid var(--line-2);">
+              <option value="tr">TR</option>
+              <option value="en">EN</option>
+              <option value="de">DE</option>
+              <option value="ar">AR</option>
+            </select>
+          </div>
+        </div>
+      </div>
 
-      <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;">
-        <strong style="font-size:13px;display:block;margin-bottom:6px;">AI Seslendirme Metni (Otomatik)</strong>
+      <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <strong style="font-size:12px;display:block;margin-bottom:4px;color:var(--navy);">AI Seslendirme Metni</strong>
         <p id="tts-script" style="margin:0;font-size:13px;color:var(--ink-2);"></p>
+      </div>
+
+      <div>
+        <strong style="font-size:12px;display:block;margin-bottom:6px;color:var(--navy);">FFmpeg 60fps Export Komutu</strong>
+        <div id="ffmpeg-cmd" class="code-box">Hazırlanıyor...</div>
       </div>
     </div>
 
@@ -66,70 +116,117 @@
   </main>
 
   <script type="module">
-    import { PARCELS, formatTRY } from "./js/data/parcels.js";
+    import { PARCELS } from "./js/data/parcels.js";
     import { initAsistan } from "./js/asistan.js";
 
     initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
     const sel = document.getElementById("drone-parcel-sel");
     const agentName = document.getElementById("agent-name");
     const agentPhone = document.getElementById("agent-phone");
+    const voiceLang = document.getElementById("voice-lang");
     const ttsScript = document.getElementById("tts-script");
+    const ffmpegCmd = document.getElementById("ffmpeg-cmd");
     const canvas = document.getElementById("drone-canvas");
     const ctx = canvas.getContext("2d");
 
     PARCELS.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
-      opt.textContent = `${p.il} / ${p.ilce} · Ada ${p.ada}/${p.parsel} (${p.alanM2} m²)`;
+      opt.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel} (${p.alanM2} m²)`;
       sel.appendChild(opt);
     });
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("id")) sel.value = params.get("id");
+    if (params.get("id") && PARCELS.some((x) => x.id === params.get("id"))) sel.value = params.get("id");
 
     let theme = "muhur";
-    document.querySelectorAll(".preset-btn").forEach((b) => {
+    let aspect = "9:16";
+
+    function resizeCanvas() {
+      if (aspect === "1:1") { canvas.width = 340; canvas.height = 340; }
+      else if (aspect === "16:9") { canvas.width = 360; canvas.height = 204; }
+      else { canvas.width = 320; canvas.height = 568; }
+    }
+
+    document.querySelectorAll("[data-theme]").forEach((b) => {
       b.addEventListener("click", () => {
-        document.querySelectorAll(".preset-btn").forEach((x) => x.classList.remove("active"));
+        document.querySelectorAll("[data-theme]").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
         theme = b.dataset.theme;
+        refreshProfile();
       });
     });
 
-    function updateScript() {
+    document.querySelectorAll("[data-aspect]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-aspect]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        aspect = b.dataset.aspect;
+        resizeCanvas();
+        refreshProfile();
+      });
+    });
+
+    async function refreshProfile() {
       const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
-      ttsScript.textContent = `"${p.il} ${p.ilce} ${p.mahalle} bölgesinde, ${p.alanM2} metrekare büyüklüğündeki ${p.ada} ada ${p.parsel} parsel numaralı ${p.nitelik} portföyümüz satışta. ${p.imarDurumu} imarlı arsamız için ${agentName.value} ile iletişime geçin."`;
+      try {
+        const res = await fetch("/api/drone/export-profil", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            parcelId: p.id,
+            aspect,
+            theme,
+            lang: voiceLang.value,
+            agentName: agentName.value,
+            agentPhone: agentPhone.value
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          ttsScript.textContent = data.script;
+          ffmpegCmd.textContent = data.ffmpegCommand;
+          return;
+        }
+      } catch {}
+      ttsScript.textContent = `${p.il} ${p.ilce} ${p.mahalle} · ${p.alanM2} m² (${p.ada}/${p.parsel}) · ${agentName.value}`;
     }
-    sel.addEventListener("change", updateScript);
-    agentName.addEventListener("input", updateScript);
-    updateScript();
+
+    [sel, agentName, agentPhone, voiceLang].forEach((el) => el.addEventListener("input", refreshProfile));
+    resizeCanvas();
+    refreshProfile();
 
     let t = 0;
     function draw() {
       const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
-      t += 0.018;
+      t += theme === "tur360" ? 0.03 : 0.018;
       const w = canvas.width, h = canvas.height;
       const grad = ctx.createLinearGradient(0, 0, w, h);
       if (theme === "buz") { grad.addColorStop(0, "#102847"); grad.addColorStop(1, "#2A5E7A"); }
       else if (theme === "simsek") { grad.addColorStop(0, "#14182E"); grad.addColorStop(1, "#3A224D"); }
+      else if (theme === "tur360") { grad.addColorStop(0, "#0D1D38"); grad.addColorStop(1, "#115C4A"); }
       else { grad.addColorStop(0, "#17345E"); grad.addColorStop(1, "#1D4438"); }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Orbiting grid
       ctx.strokeStyle = "rgba(255,255,255,0.08)";
       ctx.lineWidth = 1;
-      for (let i = 0; i < 10; i++) {
-        const y = 80 + i * 44;
+      for (let y = 40; y < h; y += 36) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // Rotating 3D parcel polygon
-      const cx = w / 2, cy = h / 2 - 20;
-      const rx = 74, ry = 54;
+      const cx = w / 2, cy = h / 2 - 12;
+      const rx = Math.min(w, h) * 0.24, ry = rx * 0.72;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(Math.sin(t) * 0.25);
+      ctx.rotate(theme === "tur360" ? t * 0.6 : Math.sin(t) * 0.25);
       ctx.scale(1, 0.72 + Math.cos(t * 0.8) * 0.12);
       ctx.beginPath();
       ctx.moveTo(-rx, -ry * 0.6);
@@ -137,32 +234,27 @@
       ctx.lineTo(rx, ry * 0.7);
       ctx.lineTo(-rx * 0.6, ry);
       ctx.closePath();
-      ctx.fillStyle = "rgba(227, 26, 28, 0.45)";
+      ctx.fillStyle = "rgba(227, 26, 28, 0.48)";
       ctx.fill();
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3;
       ctx.strokeStyle = "#FFEDA0";
       ctx.stroke();
       ctx.restore();
 
-      // Top badge
-      ctx.fillStyle = "rgba(255,255,255,0.16)";
-      ctx.fillRect(16, 18, 170, 28);
+      ctx.fillStyle = "rgba(13, 29, 56, 0.82)";
+      ctx.fillRect(12, 12, Math.min(w - 24, 195), 26);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillText(`SANAL DRONE · ${p.il.toUpperCase()}`, 26, 36);
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(`${aspect} · ${theme.toUpperCase()} · ${p.ada}/${p.parsel}`, 20, 29);
 
-      // Bottom Saray Emlak outro card
-      ctx.fillStyle = "rgba(255,255,255,0.95)";
-      ctx.fillRect(16, h - 118, w - 32, 98);
-      ctx.fillStyle = "#14305A";
-      ctx.font = "bold 15px sans-serif";
-      ctx.fillText(agentName.value, 28, h - 92);
-      ctx.fillStyle = "#3E4C66";
-      ctx.font = "13px sans-serif";
-      ctx.fillText(`${p.ilce} ${p.ada}/${p.parsel} · ${p.alanM2} m² · ${formatTRY(p.tasinmazDeger)}`, 28, h - 68);
+      ctx.fillStyle = "rgba(13, 29, 56, 0.92)";
+      ctx.fillRect(12, h - 54, w - 24, 42);
       ctx.fillStyle = "#F08A3C";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(agentPhone.value, 28, h - 42);
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(agentName.value.slice(0, 34), 20, h - 36);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(`${p.il} / ${p.ilce} · ${p.alanM2} m² · ${agentPhone.value}`, 20, h - 20);
 
       requestAnimationFrame(draw);
     }

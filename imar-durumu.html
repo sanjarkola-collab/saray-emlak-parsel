@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>İmar Durumu &amp; TAKS/KAKS Hesaplayıcı · Saray Emlak Gayrimenkul</title>
+  <title>İmar Durumu, 3194 TAKS/KAKS/DOP &amp; 5403 Denetimi · Saray Emlak Gayrimenkul</title>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/main.css" />
 </head>
@@ -14,59 +14,132 @@
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
         <span>Saray Emlak</span><small>İmar Durumu</small>
       </a>
-      <nav class="main-nav">
+      <nav class="main-nav" aria-label="Site">
         <a href="harita.html">Harita</a>
         <a href="imar-durumu.html" class="active">İmar Durumu</a>
         <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
         <a href="drone.html">Drone Stüdyo</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
       </nav>
-      <div class="header-actions"><a href="harita.html" class="btn btn-primary btn-sm">3B Haritaya Git</a></div>
+      <div class="header-actions">
+        <a href="https://keos.amasya.bel.tr/" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">Amasya KEOS ↗</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
     </div>
   </header>
 
-  <main class="container" style="padding:36px 24px 64px;">
-    <span class="eyebrow">3194 İMAR KANUNU · TAKS / KAKS HESAPLAYICI</span>
-    <h1 style="margin:0 0 10px;font-size:34px;">İmar Durumu ve İnşaat Alanı Hesabı</h1>
-    <p style="color:var(--ink-2);max-width:680px;margin:0 0 28px;">Parselinizi seçin veya kendi arsa m², TAKS ve KAKS değerlerinizi girerek maksimum taban alanı ve toplam inşaat alanını anında hesaplayın.</p>
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
-      <div style="background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--e2);">
-        <h2 style="margin:0 0 14px;font-size:20px;">Parsel Parametreleri</h2>
-        <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Kayıtlı Parselden Doldur</label>
+  <main class="container page-shell">
+    <span class="eyebrow">3194 İMAR KANUNU · 18. MADDE DOP · 5403 TOPRAK KORUMA</span>
+    <h1 style="margin:0 0 8px;font-size:32px;">İmar Durumu, TAKS/KAKS &amp; 3B Kütle Hesaplayıcı</h1>
+    <p style="color:var(--ink-2);max-width:740px;margin:0 0 24px;">
+      Amasya KEOS e-İmar ve Türkiye geneli parsel verileriyle taban alanı, toplam inşaat (KAKS), 18. Madde DOP kesintisi, 5403 tarım bölünmezlik kontrolü ve 3B kütle yerleşimini anında hesaplayın.
+    </p>
+
+    <div class="grid-2-resp" style="align-items:start;">
+      <div class="card-surface">
+        <h2 style="margin:0 0 14px;font-size:20px;">Parsel &amp; İmar Parametreleri</h2>
+        <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Kayıtlı Parselden Doldur (Amasya &amp; Türkiye)</label>
         <select id="imar-preset" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 14px;"></select>
 
-        <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arsa Alanı (m²)</label>
-        <input type="number" id="inp-alan" value="1420" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 12px;" />
+        <div class="grid-2-resp" style="gap:12px;margin-bottom:12px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arsa Alanı (m²)</label>
+            <input type="number" id="inp-alan" value="1420" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Hmax (m)</label>
+            <input type="number" step="0.5" id="inp-hmax" value="12.5" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+        </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="grid-2-resp" style="gap:12px;margin-bottom:12px;">
           <div>
             <label style="font-size:12px;font-weight:700;color:var(--ink-3);">TAKS (Taban Katsayısı)</label>
-            <input type="number" step="0.05" id="inp-taks" value="0.35" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:6px;" />
+            <input type="number" step="0.05" id="inp-taks" value="0.35" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
           </div>
           <div>
             <label style="font-size:12px;font-weight:700;color:var(--ink-3);">KAKS (Emsal)</label>
-            <input type="number" step="0.05" id="inp-kaks" value="1.40" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:6px;" />
+            <input type="number" step="0.05" id="inp-kaks" value="1.40" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
           </div>
         </div>
+
+        <div class="grid-2-resp" style="gap:12px;margin-bottom:12px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">18. Madde DOP Oranı (%)</label>
+            <input type="number" step="1" min="0" max="50" id="inp-dop" value="32" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arazi Statüsü (5403)</label>
+            <select id="inp-5403" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="0">İmarlı Arsa (3194 Tabi)</option>
+              <option value="1">Plansız Tarım Arazisi (5403 Tabi)</option>
+            </select>
+          </div>
+        </div>
+
+        <label style="font-size:12px;font-weight:700;color:var(--ink-3);display:flex;justify-content:space-between;">
+          <span>İmar Planı Katman Şeffaflığı</span>
+          <span id="opacity-val">%75</span>
+        </label>
+        <input type="range" id="inp-opacity" min="15" max="100" value="75" style="width:100%;margin:6px 0 14px;" />
+
+        <div id="warn-5403" class="notice-banner" style="margin:0;"></div>
       </div>
 
-      <div style="background:var(--navy);color:#fff;border-radius:16px;padding:24px;box-shadow:var(--e3);display:grid;gap:14px;align-content:start;">
-        <span class="eyebrow">HESAPLAMA SONUCU</span>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div style="background:rgba(255,255,255,0.1);padding:14px;border-radius:12px;">
-            <small style="color:rgba(255,255,255,0.75);display:block;">Maks. Taban Alanı</small>
-            <strong id="out-taban" style="font-size:24px;">497 m²</strong>
+      <div style="display:grid;gap:18px;">
+        <div class="card-dark" style="display:grid;gap:12px;">
+          <span class="eyebrow">3194 İMAR KANUNU SONUCU</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:rgba(255,255,255,0.1);padding:12px;border-radius:12px;">
+              <small style="color:rgba(255,255,255,0.75);display:block;">Maks. Taban Alanı</small>
+              <strong id="out-taban" style="font-size:22px;">497 m²</strong>
+            </div>
+            <div style="background:rgba(255,255,255,0.1);padding:12px;border-radius:12px;">
+              <small style="color:rgba(255,255,255,0.75);display:block;">Toplam İnşaat (KAKS)</small>
+              <strong id="out-insaat" style="font-size:22px;">1.988 m²</strong>
+            </div>
+            <div style="background:rgba(255,255,255,0.1);padding:12px;border-radius:12px;">
+              <small style="color:rgba(255,255,255,0.75);display:block;">18. Madde DOP Kesintisi</small>
+              <strong id="out-dop" style="font-size:20px;">454 m²</strong>
+            </div>
+            <div style="background:rgba(255,255,255,0.1);padding:12px;border-radius:12px;">
+              <small style="color:rgba(255,255,255,0.75);display:block;">Tahmini Bağımsız Bölüm</small>
+              <strong id="out-daire" style="font-size:20px;">17 Daire</strong>
+            </div>
           </div>
-          <div style="background:rgba(255,255,255,0.1);padding:14px;border-radius:12px;">
-            <small style="color:rgba(255,255,255,0.75);display:block;">Toplam İnşaat (KAKS)</small>
-            <strong id="out-insaat" style="font-size:24px;">1.988 m²</strong>
+          <div style="background:rgba(240,138,60,0.18);border:1px solid var(--orange);padding:12px;border-radius:12px;">
+            <small style="display:block;color:#FFEDA0;">Kat Adedi &amp; Çekme Mesafesi</small>
+            <strong id="out-kat" style="font-size:18px;">4 Kat · Ön 5m / Yan 3m / Arka 3m</strong>
           </div>
         </div>
-        <div style="background:rgba(240,138,60,0.18);border:1px solid var(--orange);padding:14px;border-radius:12px;">
-          <small style="display:block;color:#FFEDA0;">Tahmini Kat Adedi</small>
-          <strong id="out-kat" style="font-size:20px;">4 Kat</strong>
+
+        <div class="card-surface">
+          <strong style="display:block;color:var(--navy);margin-bottom:8px;">3B Kütle / Yerleşim Önizleme Kartı</strong>
+          <div class="massing-stage" id="massing-stage">
+            <div class="massing-cube" id="massing-cube">4 KAT · 497 m²</div>
+            <small id="massing-meta" style="color:rgba(255,255,255,0.8);font-size:12px;"></small>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <a id="keos-link" href="https://keos.amasya.bel.tr/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Belediye e-İmar (KEOS) ↗</a>
+            <a href="belge-merkezi.html" class="btn btn-ghost btn-sm">Ekspertiz Karnesi</a>
+          </div>
         </div>
-        <a href="harita.html" class="btn btn-accent">3B Haritada İncele →</a>
       </div>
     </div>
   </main>
@@ -74,41 +147,101 @@
   <script type="module">
     import { PARCELS } from "./js/data/parcels.js";
     import { initAsistan } from "./js/asistan.js";
+
     initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
 
     const preset = document.getElementById("imar-preset");
     const alan = document.getElementById("inp-alan");
     const taks = document.getElementById("inp-taks");
     const kaks = document.getElementById("inp-kaks");
-    const outTaban = document.getElementById("out-taban");
-    const outInsaat = document.getElementById("out-insaat");
-    const outKat = document.getElementById("out-kat");
+    const hmax = document.getElementById("inp-hmax");
+    const dop = document.getElementById("inp-dop");
+    const k5403 = document.getElementById("inp-5403");
+    const opacity = document.getElementById("inp-opacity");
+    const opacityVal = document.getElementById("opacity-val");
+    const cube = document.getElementById("massing-cube");
+    const meta = document.getElementById("massing-meta");
+    const warn5403 = document.getElementById("warn-5403");
+    const keosLink = document.getElementById("keos-link");
 
     PARCELS.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
-      opt.textContent = `${p.il} / ${p.ilce} · Ada ${p.ada}/${p.parsel} (${p.imarDurumu})`;
+      opt.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel} (${p.imarDurumu})`;
       preset.appendChild(opt);
     });
 
-    function calc() {
-      const a = Number(alan.value) || 0;
-      const t = Number(taks.value) || 0;
-      const k = Number(kaks.value) || 0;
-      const taban = Math.round(a * t);
-      const insaat = Math.round(a * k);
-      const kat = t > 0 ? Math.max(1, Math.round(k / t)) : 1;
-      outTaban.textContent = `${taban.toLocaleString("tr-TR")} m²`;
-      outInsaat.textContent = `${insaat.toLocaleString("tr-TR")} m²`;
-      outKat.textContent = `${kat} Kat (Öngörü)`;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("id") && PARCELS.some((x) => x.id === params.get("id"))) preset.value = params.get("id");
+
+    function applyPreset() {
+      const p = PARCELS.find((x) => x.id === preset.value) || PARCELS[0];
+      alan.value = p.alanM2;
+      taks.value = p.taks;
+      kaks.value = p.kaks;
+      hmax.value = p.hmax || 12.5;
+      dop.value = Math.round((p.dopOrani || 0) * 100);
+      k5403.value = p.kanun5403 ? "1" : "0";
+      keosLink.href = p.keosUrl || "https://keos.amasya.bel.tr/";
+      calc();
     }
 
-    preset.addEventListener("change", () => {
-      const p = PARCELS.find((x) => x.id === preset.value);
-      if (p) { alan.value = p.alanM2; taks.value = p.taks; kaks.value = p.kaks; calc(); }
-    });
-    [alan, taks, kaks].forEach((el) => el.addEventListener("input", calc));
-    calc();
+    async function calc() {
+      const payload = {
+        alanM2: Number(alan.value) || 0,
+        taks: Number(taks.value) || 0,
+        kaks: Number(kaks.value) || 0,
+        hmax: Number(hmax.value) || 12.5,
+        dopOrani: (Number(dop.value) || 0) / 100,
+        kanun5403: k5403.value === "1"
+      };
+      opacityVal.textContent = `%${opacity.value}`;
+      cube.style.opacity = String(Number(opacity.value) / 100);
+
+      let data = null;
+      try {
+        const res = await fetch("/api/imar/hesapla", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) data = await res.json();
+      } catch {}
+
+      const s = data?.sonuc3194 || {
+        tabanAlaniM2: Math.round(payload.alanM2 * payload.taks),
+        toplamInsaatM2: Math.round(payload.alanM2 * payload.kaks),
+        dopKesintiM2: Math.round(payload.alanM2 * Math.min(0.45, payload.dopOrani)),
+        katAdedi: Math.max(1, Math.round(payload.kaks / Math.max(0.05, payload.taks))),
+        tahminiBagimsizBolum: Math.max(1, Math.floor((payload.alanM2 * payload.kaks) / 115)),
+        dopUyari: payload.dopOrani > 0.45 ? "DOP %45 üst sınırını aşamaz!" : "DOP %45 yasal sınırı içinde."
+      };
+      const d5403 = data?.denetim5403 || { mesaj: payload.kanun5403 ? "5403 Tarım Arazisi bölünmezlik kısıtı aktiftir." : "Parsel 3194 İmar Kanunu kapsamındadır." };
+
+      document.getElementById("out-taban").textContent = `${s.tabanAlaniM2.toLocaleString("tr-TR")} m²`;
+      document.getElementById("out-insaat").textContent = `${s.toplamInsaatM2.toLocaleString("tr-TR")} m²`;
+      document.getElementById("out-dop").textContent = `${s.dopKesintiM2.toLocaleString("tr-TR")} m²`;
+      document.getElementById("out-daire").textContent = `${s.tahminiBagimsizBolum} Bağımsız Bölüm`;
+      document.getElementById("out-kat").textContent = `${s.katAdedi} Kat · Ön 5m / Yan 3m / Arka 3m`;
+      warn5403.innerHTML = `<strong>Mevzuat Denetimi:</strong> ${d5403.mesaj} <br/><small>${s.dopUyari}</small>`;
+
+      const wPx = Math.min(240, Math.max(96, Math.round(90 + payload.taks * 240)));
+      const hPx = Math.min(140, Math.max(52, Math.round(36 + s.katAdedi * 16)));
+      cube.style.width = `${wPx}px`;
+      cube.style.height = `${hPx}px`;
+      cube.textContent = `${s.katAdedi} KAT · ${s.tabanAlaniM2} m²`;
+      meta.textContent = `Tahmini Kütle: ${data?.kutle3B?.genislikM || 20}m × ${data?.kutle3B?.derinlikM || 20}m · Yükseklik ${data?.kutle3B?.yukseklikM || s.katAdedi * 3.1}m`;
+    }
+
+    preset.addEventListener("change", applyPreset);
+    [alan, taks, kaks, hmax, dop, k5403, opacity].forEach((el) => el.addEventListener("input", calc));
+    applyPreset();
   </script>
 </body>
 </html>

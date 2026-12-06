@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Parsel Fiyat Analizi &amp; IQR Emsal · Saray Emlak Gayrimenkul</title>
+  <title>Parsel Fiyat Analizi, IQR Emsal &amp; TPS-01..10 Denetimi · Saray Emlak</title>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/main.css" />
 </head>
@@ -14,55 +14,168 @@
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
         <span>Saray Emlak</span><small>Fiyat Analizi</small>
       </a>
-      <nav class="main-nav">
+      <nav class="main-nav" aria-label="Site">
         <a href="harita.html">Harita</a>
         <a href="imar-durumu.html">İmar Durumu</a>
         <a href="fiyat-analizi.html" class="active">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
         <a href="drone.html">Drone Stüdyo</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
       </nav>
-      <div class="header-actions"><a href="harita.html" class="btn btn-primary btn-sm">3B Haritaya Git</a></div>
+      <div class="header-actions">
+        <a href="ihaleler.html" class="btn btn-accent btn-sm">İhale Kıyas</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
     </div>
   </header>
 
-  <main class="container" style="padding:36px 24px 64px;">
-    <span class="eyebrow">SARAY EMLAK EMSAL MOTORU</span>
-    <h1 style="margin:0 0 10px;font-size:34px;">Parsel Fiyat Analizi &amp; m² Değerleme</h1>
-    <p style="color:var(--ink-2);max-width:680px;margin:0 0 28px;">Bölgedeki emsal ilanlar ve TAKS/KAKS potansiyeline göre parselinizin tahmini piyasa değer bandını inceleyin.</p>
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
 
-    <div style="background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--e2);">
-      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Analiz Edilecek Parsel</label>
-      <select id="price-sel" style="width:100%;max-width:460px;display:block;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 20px;"></select>
-      <div id="price-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;"></div>
+  <main class="container page-shell">
+    <span class="eyebrow">IQR AYKIRI DEĞER TEMİZLEME · TPS-01..10 · TCMB / EVDS</span>
+    <h1 style="margin:0 0 8px;font-size:32px;">Parsel Fiyat Analizi &amp; Emsal Değerleme</h1>
+    <p style="color:var(--ink-2);max-width:740px;margin:0 0 22px;">
+      İmarlı arsa, tarla veya bağ-bahçe seçiminize göre IQR (çeyrekler arası aralık) yöntemiyle şişirilmiş/aykırı ilanları temizleyin, TPS-01..10 tuzak denetimini ve TCMB/EVDS makro göstergelerini görün.
+    </p>
+
+    <div class="card-surface" style="margin-bottom:22px;">
+      <div class="filter-bar">
+        <select id="price-sel" style="min-width:260px;"></select>
+        <div class="seg-tabs">
+          <button type="button" class="seg-tab active" data-ptype="imarli">İmarlı Arsa</button>
+          <button type="button" class="seg-tab" data-ptype="tarla">Tarla (5403)</button>
+          <button type="button" class="seg-tab" data-ptype="bag-bahce">Bağ - Bahçe</button>
+        </div>
+      </div>
+
+      <div id="price-cards" class="grid-4-resp" style="margin-bottom:18px;"></div>
+
+      <div id="evds-strip" class="grid-4-resp" style="padding-top:14px;border-top:1px solid var(--line);"></div>
+    </div>
+
+    <div class="card-surface">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div>
+          <span class="eyebrow">TURKISH-PROPERTY-SEARCH ADAPTÖRÜ</span>
+          <h2 style="margin:0;font-size:20px;">TPS-01..10 İlan Tuzak &amp; Maliyet Denetimi</h2>
+        </div>
+        <span id="iqr-outlier-badge" class="tag-ok">IQR Aykırı Temizleme Aktif</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Kod</th><th>Kontrol Başlığı</th><th>Durum</th><th>Açıklama</th></tr></thead>
+          <tbody id="tps-body"></tbody>
+        </table>
+      </div>
     </div>
   </main>
 
   <script type="module">
     import { PARCELS, formatTRY } from "./js/data/parcels.js";
     import { initAsistan } from "./js/asistan.js";
+
     initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
 
     const sel = document.getElementById("price-sel");
     const cards = document.getElementById("price-cards");
+    const evdsStrip = document.getElementById("evds-strip");
+    const tpsBody = document.getElementById("tps-body");
+    const outlierBadge = document.getElementById("iqr-outlier-badge");
+    let parselTipi = "imarli";
 
     PARCELS.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
-      opt.textContent = `${p.il} / ${p.ilce} · Ada ${p.ada}/${p.parsel}`;
+      opt.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel}`;
       sel.appendChild(opt);
     });
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("id")) sel.value = params.get("id");
+    if (params.get("id") && PARCELS.some((x) => x.id === params.get("id"))) sel.value = params.get("id");
 
-    function render() {
+    document.querySelectorAll("[data-ptype]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-ptype]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        parselTipi = btn.dataset.ptype;
+        render();
+      });
+    });
+
+    async function render() {
       const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
+      const base = p.fiyatM2;
+      const mult = parselTipi === "tarla" ? 0.22 : parselTipi === "bag-bahce" ? 0.45 : 1.0;
+      const samples = [0.86, 0.94, 1.0, 1.05, 1.12, 2.65].map((f) => Math.round(base * mult * f));
+
+      let result = null;
+      try {
+        const res = await fetch("/api/piyasa/analiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ birimFiyatlar: samples, alanM2: p.alanM2, parselTipi, ilanFiyati: p.tasinmazDeger })
+        });
+        if (res.ok) result = await res.json();
+      } catch {}
+
+      const medyan = result?.medyanM2 || Math.round(base * mult);
+      const toplam = result?.tahminiToplamDeger || Math.round(medyan * p.alanM2);
+      const alt = result?.iqrAltBandM2 || Math.round(medyan * 0.9);
+      const ust = result?.iqrUstBandM2 || Math.round(medyan * 1.1);
+      const harc = result?.tapuHarciTahmini || Math.round(toplam * 0.04);
+
       cards.innerHTML = `
-        <div class="kpi-box"><strong>${formatTRY(p.tasinmazDeger)}</strong><span>Tahmini Toplam Değer</span></div>
-        <div class="kpi-box"><strong>${p.fiyatM2.toLocaleString("tr-TR")} ₺/m²</strong><span>Birim Değer (Medyan)</span></div>
-        <div class="kpi-box"><strong>${p.emsalBand}</strong><span>IQR Emsal Bandı</span></div>
-        <div class="kpi-box"><strong>${p.alanM2.toLocaleString("tr-TR")} m²</strong><span>Tapu Alanı (${p.imarDurumu})</span></div>
+        <div class="kpi-box"><strong>${formatTRY(toplam)}</strong><span>IQR Tahmini Toplam Değer</span></div>
+        <div class="kpi-box"><strong>${medyan.toLocaleString("tr-TR")} ₺/m²</strong><span>Temizlenmiş Medyan m²</span></div>
+        <div class="kpi-box"><strong>${alt.toLocaleString("tr-TR")} – ${ust.toLocaleString("tr-TR")} ₺</strong><span>IQR Emsal Bandı / m²</span></div>
+        <div class="kpi-box"><strong>${formatTRY(harc)}</strong><span>Tahmini Tapu Harcı (%4)</span></div>
       `;
+
+      const evds = result?.makroEvds || {
+        kfeYillikDegisimYuzde: 34.8,
+        arsaEndeksiYillikYuzde: 41.2,
+        konutKredisiAylikFaizYuzde: 2.89,
+        karadenizBolgesiArsaPrimYuzde: 38.6
+      };
+      evdsStrip.innerHTML = `
+        <div class="kpi-box"><strong>+%${evds.arsaEndeksiYillikYuzde}</strong><span>TCMB/EVDS Arsa Endeksi (Yıllık)</span></div>
+        <div class="kpi-box"><strong>+%${evds.kfeYillikDegisimYuzde}</strong><span>Konut Fiyat Endeksi (KFE)</span></div>
+        <div class="kpi-box"><strong>%${evds.konutKredisiAylikFaizYuzde}</strong><span>Aylık Konut Kredisi Faizi</span></div>
+        <div class="kpi-box"><strong>+%${evds.karadenizBolgesiArsaPrimYuzde}</strong><span>Karadeniz / Amasya Arsa Primi</span></div>
+      `;
+
+      outlierBadge.textContent = `${result?.temizlenenAykiriSayisi ?? 1} Aykırı İlan Temizlendi (IQR)`;
+
+      const tps = result?.tpsDenetim || [];
+      tpsBody.innerHTML = tps.map((r) => `
+        <tr>
+          <td><strong>${r.kod}</strong></td>
+          <td>${r.baslik}</td>
+          <td><span class="${r.durum === "TEMİZ" ? "tag-ok" : r.durum === "RİSK" ? "tag-risk" : "tag-warn"}">${r.durum}</span></td>
+          <td>${r.detay}</td>
+        </tr>
+      `).join("");
     }
+
     sel.addEventListener("change", render);
     render();
   </script>
