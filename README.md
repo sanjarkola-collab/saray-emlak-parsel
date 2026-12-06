@@ -1,30 +1,40 @@
-# Saray Emlak Gayrimenkul — 3B Parsel, İmar & Sanal Drone Platformu
+# Saray Emlak Gayrimenkul — 3B Parsel, İmar, Fiyat Analizi & Sanal Drone Platformu (v2)
 
-`parselx.com` üzerinden **REA MCP** ve **Playwright MCP** ile yapılan tersine mühendislik (reverse-engineering) bulguları temel alınarak **Saray Emlak Gayrimenkul** için geliştirilmiş açık kaynaklı PropTech web platformu.
+Amasya özelinde (**Merkez, Merzifon, Suluova, Taşova, Göynücek, Gümüşhacıköy, Hamamözü**) ve Türkiye genelinde (**81 İl, 973 İlçe**) çalışan, `YAZILIM` MCP profili içinde modüler `EMLAK` adaptörleri + yerel SQLite (`data/saray_emlak.db`) + Multi-Provider AI Failover ile çalışan kurumsal PropTech platformu.
 
-## Tersine Mühendislik Bulguları (REA MCP & Playwright MCP)
-| Katman | Tespit Edilen Yapı | Bu Projede Uygulanışı |
+- **Kurumsal Mağaza:** https://sarayemlakamasya.sahibinden.com/
+- **Açık Kaynak Depo:** https://github.com/sanjarkola-collab/saray-emlak-parsel
+
+## Kaynak (ParselX) → Yerel Rota Haritası
+
+| ParselX Kaynak Rotası | Yerel Sayfa / Rota | Kapsam |
 |---|---|---|
-| Mimari | Modüler HTML + CSS Custom Properties + ES Modules | Saf HTML5 + `css/tokens.css` + ES Module JS |
-| Harita Motoru | Mapbox GL JS v3.9.0 | Açık kaynak **MapLibre GL JS v4** (Esri Uydu + OSM) |
-| Renk Tokenları | `#14305A`, `#F08A3C`, `#F2F3F7`, `#0D1D38`, `#E31A1C`, `#FFEDA0` | Birebir `css/tokens.css` içinde tanımlı |
-| AI & Failover | `/api/px-asistan/sor`, `/api/oturum` | `server/failover-engine.mjs` + `server/gemini-server.mjs` |
+| `/` | `index.html` | Hero arama, Amasya 7 ilçe vitrini, 81 il / 973 ilçe dizini, 7 kategorili rehber |
+| `/harita` | `harita.html` | MapLibre GL JS v4 3B Uydu + OSM, Amasya↔Türkiye geçişi, mesafe/alan ölçüm, rakım/eğim & POI |
+| `/imar-durumu` | `imar-durumu.html` | 3194 TAKS/KAKS/Hmax/18. Madde DOP, 5403 tarım bölünmezlik, şeffaflık, 3B kütle & KEOS e-İmar |
+| `/fiyat-analizi` | `fiyat-analizi.html` | İmarlı/Tarla/Bağ-bahçe seçici, IQR aykırı temizleme, TPS-01..10 denetimi, TCMB/EVDS makro |
+| `/drone`, `/sanal-tur` | `drone.html` | 9:16 / 1:1 / 16:9 sanal drone simülasyonu (Mühür, Buz, Şimşek, 360° Tur), 4 dil TTS, FFmpeg export |
+| `/ihale-takip` | `ihaleler.html` | İcra, İzale-i Şuyu ve Hazine / Milli Emlak ihale takip panosu |
+| Kurumsal Portföy & CRM | `portfoy.html` | SQLite portföy (`data/saray_emlak.db`), Sahibinden JSON/CSV içe aktarma, CRM bütçe eşleştirme |
+| Ekspertiz & EİDS | `belge-merkezi.html` | Yazdırılabilir (HTML→PDF) / CSV / JSON Parsel Ekspertiz Karnesi, EİDS & Yer Gösterme Tutanağı |
 
-## Multi-Provider Failover Mimarisi
-`server/failover-engine.mjs`, yapay zeka asistanının kesintisiz çalışması için devre kesici (**Circuit Breaker**), zaman aşımı (**AbortSignal.timeout**) ve **60 saniyelik önbellek** içerir:
-- **Failover Zinciri**: `gemini` -> `groq` -> `openrouter` -> `cerebras` -> `deepseek` -> `pollinations` (anahtarsız) -> `local-fallback`
-- **Durum Uç Noktası**: `GET /api/failover/status`
-- **Soru Uç Noktası**: `POST /api/asistan/sor` (`{ "soru": "...", "provider": "auto" }`)
+## Modüler EMLAK Adaptörleri (`server/modules/`)
 
-## Çalıştırma
-Ortam değişkenleri için `.env.example` dosyasını referans alabilirsiniz:
+- `server/modules/db.mjs`: Node.js yerleşik `node:sqlite` (`DatabaseSync`) ile `data/saray_emlak.db` yönetimi ve JSON/CSV içe aktarma.
+- `server/modules/kadastro-cbs.mjs`: Haversine mesafe, poligon alan hesabı, rakım/eğim profili ve OSM POI mesafe adaptörü.
+- `server/modules/imar-mimari.mjs`: 3194 TAKS/KAKS/DOP (%45 üst sınır) + 5403 Toprak Koruma + 3B kütle hesabı.
+- `server/modules/piyasa-ihale.mjs`: IQR emsal motoru, TPS-01..10 tuzak denetimi, ihale sorgu ve TCMB/EVDS makro göstergeleri.
+- `server/modules/crm-belge.mjs`: SQLite alıcı-portföy eşleştirme CRM (`/api/crm/eslestir`) ve Ekspertiz Karnesi (JSON/CSV).
+- `server/modules/drone-medya.mjs`: 9:16 / 1:1 / 16:9 60fps FFmpeg export komut ve 4 dilli seslendirme metni üreticisi.
+
+## Kurulum ve Çalıştırma
+
+Node.js 22+ (önerilen 24+/26+) yeterlidir; harici npm bağımlılığı gerekmez.
 
 ```bash
-# Statik mod (Python)
-python -m http.server 8080
-
-# Multi-Provider Failover + Google Gemini API modu (Node.js 20+)
-set GEMINI_API_KEY=YOUR_API_KEY
-set GROQ_API_KEY=OPTIONAL_BACKUP_KEY
+cp .env.example .env
 npm start
+# http://127.0.0.1:8080
 ```
+
+> **Sahibinden Güvenlik Notu:** `sarayemlakamasya.sahibinden.com` Cloudflare/insan doğrulaması (HTTP 403) koruması altındadır ve bu koruma asla atlatılmaz. Canlı ilanlarınızı `portfoy.html` üzerindeki **Sahibinden JSON / CSV İçe Aktar** aracından doğrudan `data/saray_emlak.db` içine aktarabilirsiniz.
