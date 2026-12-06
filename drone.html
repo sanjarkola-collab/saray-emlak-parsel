@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sanal Drone Videosu Stüdyosu · Saray Emlak Gayrimenkul</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    .studio-wrap { padding: 32px 0 56px; display: grid; grid-template-columns: 1fr 420px; gap: 28px; align-items: start; }
+    .studio-box { background: var(--s1); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: var(--e2); }
+    .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 20px; }
+    .preset-btn { padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--paper); font-weight: 700; cursor: pointer; }
+    .preset-btn.active { border-color: var(--orange); background: var(--hot-soft); color: var(--hot-yazi); }
+    .canvas-stage { background: var(--night); border-radius: 22px; padding: 20px; display: grid; place-items: center; box-shadow: var(--e4); }
+    canvas#drone-canvas { border-radius: 16px; max-width: 100%; background: #0B162C; }
+    @media (max-width: 920px) { .studio-wrap { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>Drone Stüdyo</small>
+      </a>
+      <nav class="main-nav">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="drone.html" class="active">Drone Stüdyo</a>
+      </nav>
+      <div class="header-actions"><a href="harita.html" class="btn btn-primary btn-sm">3B Haritaya Dön</a></div>
+    </div>
+  </header>
+
+  <main class="container studio-wrap">
+    <div class="studio-box">
+      <span class="eyebrow">SANAL DRONE VİDEOSU &amp; 360° TUR</span>
+      <h1 style="margin:0 0 8px;font-size:30px;">Arsanız için 20 saniyelik tanıtım videosu</h1>
+      <p style="color:var(--ink-2);margin:0 0 20px;">Parsel seçin, görünüm temasını belirleyin ve Saray Emlak Gayrimenkul iletişim kartlı sanal drone önizlemesini anında oynatın.</p>
+
+      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel Seçimi</label>
+      <select id="drone-parcel-sel" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 18px;"></select>
+
+      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Görünüm Teması</label>
+      <div class="preset-grid">
+        <button type="button" class="preset-btn active" data-theme="muhur">Mühür</button>
+        <button type="button" class="preset-btn" data-theme="buz">Buz</button>
+        <button type="button" class="preset-btn" data-theme="simsek">Şimşek</button>
+      </div>
+
+      <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Danışman İletişim Kartı (Outro)</label>
+      <input type="text" id="agent-name" value="Saray Emlak Gayrimenkul · Amasya" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 10px;" />
+      <input type="text" id="agent-phone" value="+90 358 000 00 00" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);margin-bottom:18px;" />
+
+      <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;">
+        <strong style="font-size:13px;display:block;margin-bottom:6px;">AI Seslendirme Metni (Otomatik)</strong>
+        <p id="tts-script" style="margin:0;font-size:13px;color:var(--ink-2);"></p>
+      </div>
+    </div>
+
+    <div class="canvas-stage">
+      <canvas id="drone-canvas" width="320" height="568"></canvas>
+    </div>
+  </main>
+
+  <script type="module">
+    import { PARCELS, formatTRY } from "./js/data/parcels.js";
+    import { initAsistan } from "./js/asistan.js";
+
+    initAsistan();
+    const sel = document.getElementById("drone-parcel-sel");
+    const agentName = document.getElementById("agent-name");
+    const agentPhone = document.getElementById("agent-phone");
+    const ttsScript = document.getElementById("tts-script");
+    const canvas = document.getElementById("drone-canvas");
+    const ctx = canvas.getContext("2d");
+
+    PARCELS.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = `${p.il} / ${p.ilce} · Ada ${p.ada}/${p.parsel} (${p.alanM2} m²)`;
+      sel.appendChild(opt);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("id")) sel.value = params.get("id");
+
+    let theme = "muhur";
+    document.querySelectorAll(".preset-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".preset-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        theme = b.dataset.theme;
+      });
+    });
+
+    function updateScript() {
+      const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
+      ttsScript.textContent = `"${p.il} ${p.ilce} ${p.mahalle} bölgesinde, ${p.alanM2} metrekare büyüklüğündeki ${p.ada} ada ${p.parsel} parsel numaralı ${p.nitelik} portföyümüz satışta. ${p.imarDurumu} imarlı arsamız için ${agentName.value} ile iletişime geçin."`;
+    }
+    sel.addEventListener("change", updateScript);
+    agentName.addEventListener("input", updateScript);
+    updateScript();
+
+    let t = 0;
+    function draw() {
+      const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
+      t += 0.018;
+      const w = canvas.width, h = canvas.height;
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      if (theme === "buz") { grad.addColorStop(0, "#102847"); grad.addColorStop(1, "#2A5E7A"); }
+      else if (theme === "simsek") { grad.addColorStop(0, "#14182E"); grad.addColorStop(1, "#3A224D"); }
+      else { grad.addColorStop(0, "#17345E"); grad.addColorStop(1, "#1D4438"); }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Orbiting grid
+      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 10; i++) {
+        const y = 80 + i * 44;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Rotating 3D parcel polygon
+      const cx = w / 2, cy = h / 2 - 20;
+      const rx = 74, ry = 54;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.sin(t) * 0.25);
+      ctx.scale(1, 0.72 + Math.cos(t * 0.8) * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(-rx, -ry * 0.6);
+      ctx.lineTo(rx * 0.9, -ry * 0.9);
+      ctx.lineTo(rx, ry * 0.7);
+      ctx.lineTo(-rx * 0.6, ry);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(227, 26, 28, 0.45)";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#FFEDA0";
+      ctx.stroke();
+      ctx.restore();
+
+      // Top badge
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      ctx.fillRect(16, 18, 170, 28);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(`SANAL DRONE · ${p.il.toUpperCase()}`, 26, 36);
+
+      // Bottom Saray Emlak outro card
+      ctx.fillStyle = "rgba(255,255,255,0.95)";
+      ctx.fillRect(16, h - 118, w - 32, 98);
+      ctx.fillStyle = "#14305A";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText(agentName.value, 28, h - 92);
+      ctx.fillStyle = "#3E4C66";
+      ctx.font = "13px sans-serif";
+      ctx.fillText(`${p.ilce} ${p.ada}/${p.parsel} · ${p.alanM2} m² · ${formatTRY(p.tasinmazDeger)}`, 28, h - 68);
+      ctx.fillStyle = "#F08A3C";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(agentPhone.value, 28, h - 42);
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

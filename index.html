@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saray Emlak Gayrimenkul: Parsel Sorgu, İmar Planı ve Sanal Drone Videosu</title>
+  <meta name="description" content="Saray Emlak Gayrimenkul ile ada parsel sorgulama, imar durumu, TAKS/KAKS, emsal fiyat analizi ve sanal drone videosu tek platformda." />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <a href="#main" class="skip-link">İçeriğe geç</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo" aria-label="Saray Emlak Gayrimenkul ana sayfa">
+        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#14305A"/>
+          <path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/>
+          <path d="M12 22v-6h8v6" fill="#FFFFFF"/>
+        </svg>
+        <span>Saray Emlak</span>
+        <small>Gayrimenkul</small>
+      </a>
+
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <details class="nav-drop">
+          <summary>Fiyat Analizi ▾</summary>
+          <div class="nav-menu">
+            <a href="fiyat-analizi.html">
+              <b>Parsel Fiyat Analizi <span class="badge-new">Yeni</span></b>
+              <small>Ada / parsel seçin, IQR emsal m² değerini görün</small>
+            </a>
+            <a href="harita.html">
+              <b>3B Fiyat Haritası</b>
+              <small>İl, ilçe ve mahallelere göre güncel arsa fiyatları</small>
+            </a>
+          </div>
+        </details>
+        <details class="nav-drop">
+          <summary>Hizmetler ▾</summary>
+          <div class="nav-menu">
+            <a href="drone.html">
+              <b>Sanal Drone Videosu <span class="badge-new">Yeni</span></b>
+              <small>Drone uçurmadan 9:16 dikey tanıtım videosu</small>
+            </a>
+            <a href="harita.html">
+              <b>3B Arazi &amp; Risk Analizi</b>
+              <small>Deprem, fay hattı, eğim ve yol cephesi karnesi</small>
+            </a>
+            <a href="imar-durumu.html">
+              <b>TAKS / KAKS Hesaplayıcı</b>
+              <small>3194 İmar Kanunu uyumlu yapılaşma hesabı</small>
+            </a>
+          </div>
+        </details>
+        <a href="#kimler">Emlakçılar</a>
+        <a href="#rehber">Rehber</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="lang-pill">TR</span>
+        <a href="harita.html" class="btn btn-ghost btn-sm">Giriş</a>
+        <a href="drone.html" class="btn btn-accent btn-sm">Ücretsiz Video Oluştur</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; Emsal</a>
+      <a href="drone.html">Sanal Drone Videosu</a>
+      <a href="#rehber">İl ve İlçe Rehberleri</a>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- 1. HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <h1>Parsel sorgulayın, arsanızı <span>videoyla</span> tanıtın</h1>
+          <p class="hero-sub">İmar, riskler ve piyasa bilgisi tek yerde; Saray Emlak Gayrimenkul güvencesiyle drone uçurmadan sanal drone videosu ve 360° tur. Üyelik gerekmez.</p>
+
+          <form class="hero-search" id="hero-search-form">
+            <input type="text" id="hero-search-input" placeholder="Örn: Amasya Merkez 124/12 veya Çankaya" aria-label="İl, ilçe veya ada/parsel ara" />
+            <button type="submit" class="btn btn-accent">Ara</button>
+          </form>
+
+          <a href="harita.html" class="hero-map-cta">
+            <div>
+              <strong>Haritada keşfedin</strong>
+              <span>İmar planı · 3B arazi · riskler · ücretsiz</span>
+            </div>
+            <span>→</span>
+          </a>
+
+          <ul class="hero-stats">
+            <li><strong>81</strong><span>İl</span></li>
+            <li><strong>973</strong><span>İlçe rehberi</span></li>
+            <li><strong>10 dk</strong><span>Sanal drone</span></li>
+            <li><strong>%100</strong><span>Saray Emlak</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="phone-trio" aria-label="Sanal drone video önizlemeleri">
+            <div class="phone-mock left">
+              <span class="phone-badge">Mühür · 9:16</span>
+              <div class="phone-poly"></div>
+              <div class="phone-outro"><b>Saray Emlak</b>Amasya · 124/12 · 1.420 m²</div>
+            </div>
+            <div class="phone-mock center">
+              <span class="phone-badge">Buz · İmar Katmanı</span>
+              <div class="phone-poly"></div>
+              <div class="phone-outro"><b>Saray Emlak Gayrimenkul</b>TAKS 0.35 · KAKS 1.40</div>
+            </div>
+            <div class="phone-mock right">
+              <span class="phone-badge">Şimşek · 3B</span>
+              <div class="phone-poly"></div>
+              <div class="phone-outro"><b>Saray Emlak</b>Hemen Keşfet →</div>
+            </div>
+          </div>
+          <div class="hero-visual-caption">
+            <strong>Altı görünüm, kurumsal renginiz</strong>
+            Her video ilan gibi biter: Saray Emlak logonuz, adınız, telefonunuz.
+          </div>
+          <a href="drone.html" class="btn btn-ghost btn-sm">Arsanızın videosunu oluşturun →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. REFERENCES & PLATFORM PILL -->
+    <section class="ref-strip">
+      <div class="container">
+        <div class="ref-head">
+          <span>Portföyünü Saray Emlak Altyapısıyla Anlatan Ekipler</span>
+          <a href="harita.html">Tüm örnekler →</a>
+        </div>
+        <div class="ref-logos">
+          <span class="ref-logo-item">SARAY EMLAK MERKEZ</span>
+          <span class="ref-logo-item">AMASYA PORTFÖY</span>
+          <span class="ref-logo-item">KARADENİZ ARSA</span>
+          <span class="ref-logo-item">ANADOLU YATIRIM</span>
+          <span class="ref-logo-item">MEGSİS 3B</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="platform-pill-wrap">
+      <div class="platform-pill">
+        <div class="platform-dots" aria-hidden="true">
+          <span class="platform-dot" style="background:#E1306C;">IG</span>
+          <span class="platform-dot" style="background:#1877F2;">FB</span>
+          <span class="platform-dot" style="background:#F7C800;color:#0F1D33;">SH</span>
+          <span class="platform-dot" style="background:#E52822;">HE</span>
+          <span class="platform-dot" style="background:#00A859;">EJ</span>
+        </div>
+        <span><b>Tek üretim, her platform:</b> ilan siteleri ve sosyal medyayla uyumlu</span>
+      </div>
+    </div>
+
+    <!-- 3. 3D MAP SHOWCASE -->
+    <section class="section reveal">
+      <div class="container">
+        <div class="showcase-card">
+          <div class="showcase-content">
+            <span class="eyebrow">HARİTA</span>
+            <h2>Arsanızı 3B haritada, planıyla birlikte görün</h2>
+            <p>Ada/parseli yazın ya da haritada dokunun: sınır çizilir, imar ve çevre düzeni planı haritaya oturur, araziyi 3B döndürüp eğimi, yolu ve riskleri tek ekranda görürsünüz.</p>
+            <a href="harita.html" class="btn btn-accent">Haritayı keşfedin</a>
+          </div>
+          <div class="map-preview-panel">
+            <div class="map-preview-grid">
+              <div class="map-preview-poly"></div>
+              <div class="map-preview-chip">
+                <div><b>Amasya / Merkez · 124/12</b><br/>1.420 m² · A-4 Konut İmarlı</div>
+                <span style="color:var(--ok);font-weight:800;">26,27M ₺</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="layer-chips">
+          <span class="layer-chip">İmar planı</span>
+          <span class="layer-chip">Çevre düzeni</span>
+          <span class="layer-chip">3B arazi</span>
+          <span class="layer-chip">Deprem ve fay</span>
+          <span class="layer-chip">Yol cephesi</span>
+          <span class="layer-chip">Piyasa ve ihale</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. DARK STUDIO -->
+    <section class="section reveal">
+      <div class="container">
+        <div class="dark-studio">
+          <div>
+            <span class="eyebrow">STÜDYO</span>
+            <h2>Arsanızı gökyüzünden anlatın</h2>
+            <p>Drone uçurmadan, parselinize özel dikey tanıtım videosu ve 360° tur. Konum, yol, çevre ve plan tek başlıkta.</p>
+            <ul class="check-list">
+              <li>Parsel sınırı ve Saray Emlak konum kartı</li>
+              <li>Yakın çevre, ulaşım ve imar planı</li>
+              <li>Fiyat ve iletişim kartı, 4 dilde seslendirme</li>
+              <li>Sanal Sunucu ile AI sesli anlatım</li>
+            </ul>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <a href="drone.html" class="btn btn-accent">Stüdyoyu Aç</a>
+              <a href="drone.html" class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,0.28);">360° Tur'u Gez</a>
+            </div>
+          </div>
+          <div class="studio-cards">
+            <div class="studio-card active">
+              <span class="badge-new" style="align-self:flex-start;">Sanal Drone</span>
+              <div>
+                <strong style="display:block;font-size:18px;margin-bottom:4px;">Dikey Reels 9:16</strong>
+                <small style="color:rgba(255,255,255,0.75);">Parsel sınırı üzerinde 360° yörünge kamera uçuşu</small>
+              </div>
+            </div>
+            <div class="studio-card">
+              <span class="badge-new" style="align-self:flex-start;background:rgba(255,255,255,0.14);color:#fff;">360° Tur</span>
+              <div>
+                <strong style="display:block;font-size:18px;margin-bottom:4px;">Üç Yükseklikten Tur</strong>
+                <small style="color:rgba(255,255,255,0.75);">Alçak, orta ve yüksek irtifa interaktif görünüm</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. IMAR DURUMU & FREE VIDEO -->
+    <section class="section reveal">
+      <div class="container split-section">
+        <div>
+          <span class="eyebrow">ÜCRETSİZ · KART YA DA KREDİ GEREKMEZ</span>
+          <h2>Ücretsiz arsa tanıtım videosu hazırlayın</h2>
+          <p>Ada ve parseli yazın; harita parsele iner, çevresinde döner, sınırı çizer. 20 saniyelik videonuz telefonunuzda ya da bilgisayarınızda hazırlanır, WhatsApp'ta hemen paylaşılır.</p>
+          <div class="kpi-row">
+            <div class="kpi-box"><strong>20 sn</strong><span>Kısa ve net</span></div>
+            <div class="kpi-box"><strong>3 biçim</strong><span>Dikey · kare · yatay</span></div>
+            <div class="kpi-box"><strong>WhatsApp'a hazır</strong><span>≤15 MB çıktı</span></div>
+          </div>
+          <a href="drone.html" class="btn btn-accent">Ücretsiz videonuzu hazırlayın →</a>
+        </div>
+        <div class="auction-card">
+          <span class="eyebrow">İHALE TAKİBİ · İCRA, İZALE-İ ŞUYU, HAZİNE</span>
+          <div class="auction-total">12.632</div>
+          <p style="margin:4px 0 0;font-size:13px;color:var(--ink-3);">şu an tarihi gelmemiş taşınmaz ihalesi</p>
+          <div class="bar-list">
+            <div class="bar-row"><span>Denizli</span><div class="bar-track"><div class="bar-fill" style="width:90%"></div></div><b>658</b></div>
+            <div class="bar-row"><span>Konya</span><div class="bar-track"><div class="bar-fill" style="width:82%"></div></div><b>625</b></div>
+            <div class="bar-row"><span>İstanbul</span><div class="bar-track"><div class="bar-fill" style="width:74%"></div></div><b>552</b></div>
+            <div class="bar-row"><span>Ankara</span><div class="bar-track"><div class="bar-fill" style="width:62%"></div></div><b>460</b></div>
+            <div class="bar-row"><span>Amasya</span><div class="bar-track"><div class="bar-fill" style="width:45%"></div></div><b>184</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. HOW IT WORKS -->
+    <section class="section reveal">
+      <div class="container">
+        <div class="section-title">
+          <h2>Nasıl çalışır</h2>
+          <p>Üç adımda haritadan video ve parsele özel imar karnesine</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">01</span>
+            <h3>Bulun</h3>
+            <p>Ada/parsel, mahalle ya da adresi yazın; 3B haritadan da dokunarak seçebilirsiniz.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">02</span>
+            <h3>Görün</h3>
+            <p>İmar, TAKS/KAKS, deprem riski, arazi eğimi ve emsal piyasa değerleri tek panelde.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">03</span>
+            <h3>Paylaşın</h3>
+            <p>Saray Emlak iletişim kartlı karneyi ve sanal drone videosunu müşterilerinize gönderin.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. KIMLER KULLANIYOR -->
+    <section class="section reveal" id="kimler">
+      <div class="container">
+        <div class="section-title">
+          <h2>Kimler kullanıyor?</h2>
+        </div>
+        <div class="persona-grid">
+          <div class="persona-card">
+            <div>
+              <h3>Emlak danışmanları</h3>
+              <p>Portföyünüz kendini anlatsın</p>
+              <ul>
+                <li>Saray Emlak iletişim kartlı karne</li>
+                <li>Fiyat ve iletişim kartlı drone videosu</li>
+                <li>Ofis paketi ve müşteri talepleri</li>
+              </ul>
+            </div>
+            <a href="harita.html" class="persona-link">Ayrıntı →</a>
+          </div>
+          <div class="persona-card">
+            <div>
+              <h3>Arsa sahipleri</h3>
+              <p>Arsanızı alıcıya ilk saniyede anlatın</p>
+              <ul>
+                <li>Arsanızı tanıtan dikey video</li>
+                <li>360° tur ve karekodlu broşür</li>
+                <li>Doğru fiyatlandırma için emsal analizi</li>
+              </ul>
+            </div>
+            <a href="drone.html" class="persona-link">Ayrıntı →</a>
+          </div>
+          <div class="persona-card">
+            <div>
+              <h3>Yatırımcılar</h3>
+              <p>Bölgeyi tanıyın, değişiklikten haberiniz olsun</p>
+              <ul>
+                <li>İmar ve plan değişikliği takibi</li>
+                <li>İhale geçmişi ve bölge piyasası</li>
+                <li>İl ve ilçe yatırım rehberleri</li>
+              </ul>
+            </div>
+            <a href="fiyat-analizi.html" class="persona-link">Ayrıntı →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. WHATSAPP BANNER -->
+    <section class="section reveal">
+      <div class="container">
+        <div class="wa-banner">
+          <div>
+            <h2>Parselinizi WhatsApp'tan sorun</h2>
+            <p>Ada/parseli ya da konumu gönderin; Saray Emlak AI Robot özetini, karnesini, videosunu ve turunu sohbette hazırlasın.</p>
+            <a href="harita.html" class="btn" style="background:#fff;color:#137A3E;">Harita &amp; AI Asistan'ı Aç</a>
+          </div>
+          <div class="wa-chat-preview">
+            <div style="opacity:0.75;font-size:11px;margin-bottom:6px;">Saray Emlak Robot · Çevrimiçi</div>
+            <div style="background:rgba(255,255,255,0.12);padding:8px 10px;border-radius:10px;margin-bottom:8px;">Amasya Merkez 124/12</div>
+            <div style="background:#1FAF56;padding:8px 10px;border-radius:10px;"><b>124/12 · Konut · 1.420 m²</b><br/>TAKS 0.35 / KAKS 1.40 · Karne ve Drone Videosu hazır!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. REHBER & ILCELER -->
+    <section class="section reveal" id="rehber">
+      <div class="container">
+        <div class="section-title" style="text-align:left;">
+          <span class="eyebrow">REHBER</span>
+          <h2>Bölgenizi ve süreci tanıyın</h2>
+        </div>
+        <div class="guide-grid" style="margin-bottom:32px;">
+          <a href="harita.html" class="guide-card">
+            <div><h3>İl ve ilçe rehberi</h3><p>81 il, 973 ilçe: planlar, riskler, piyasa</p></div><span>→</span>
+          </a>
+          <a href="imar-durumu.html" class="guide-card">
+            <div><h3>İmar &amp; TAKS/KAKS</h3><p>3194 İmar Kanunu ve yapılaşma hesabı</p></div><span>→</span>
+          </a>
+          <a href="fiyat-analizi.html" class="guide-card">
+            <div><h3>Arsa fiyat rehberi</h3><p>IQR emsal analizi, masraflar, kontrol listesi</p></div><span>→</span>
+          </a>
+        </div>
+
+        <span class="eyebrow">İLÇE REHBERLERİ</span>
+        <h3 style="margin:0 0 14px;font-size:22px;">İlçenizin imar, e-İmar ve kent rehberi sayfası</h3>
+        <div class="district-chips">
+          <a href="harita.html?q=Amasya%20Merkez" class="district-chip">Merkez <span>Amasya</span></a>
+          <a href="harita.html?q=Merzifon" class="district-chip">Merzifon <span>Amasya</span></a>
+          <a href="harita.html?q=Suluova" class="district-chip">Suluova <span>Amasya</span></a>
+          <a href="harita.html?q=Esenyurt" class="district-chip">Esenyurt <span>İstanbul</span></a>
+          <a href="harita.html?q=Çankaya" class="district-chip">Çankaya <span>Ankara</span></a>
+          <a href="harita.html?q=Kepez" class="district-chip">Kepez <span>Antalya</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. BOTTOM CTA -->
+    <section class="section reveal">
+      <div class="container">
+        <div class="cta-band">
+          <h2>Hangi parsele bakıyorsunuz?</h2>
+          <p>Haritada dokunun ya da ada/parseli yazın. Üyelik gerekmez; Saray Emlak Gayrimenkul ile hemen analiz edin.</p>
+          <div class="cta-band-actions">
+            <a href="harita.html" class="btn btn-accent">Haritayı aç</a>
+            <a href="drone.html" class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,0.3);">Drone Videosu Hazırla</a>
+          </div>
+        </div>
+
+        <div class="quick-strip">
+          <a href="harita.html" class="quick-card"><div><b>Parsel sorgula</b><small>İmar, fiyat bandı ve çevre tek ekranda</small></div><span>→</span></a>
+          <a href="drone.html" class="quick-card"><div><b>Drone videosu hazırla</b><small>Arsanız gökyüzünden video ile tanıtılsın</small></div><span>→</span></a>
+          <a href="fiyat-analizi.html" class="quick-card"><div><b>Emsal değerleme</b><small>Saray Emlak IQR piyasa analizi</small></div><span>→</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong style="font-size:18px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+          <p style="font-size:13px;color:var(--ink-3);margin:10px 0 0;">
+            Türkiye genelinde ada/parsel sorgulama, imar analizi, emsal değerleme ve sanal drone videosu platformu.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Sorgu</h4>
+          <ul>
+            <li><a href="harita.html">Harita</a></li>
+            <li><a href="harita.html">Parsel Sorgulama</a></li>
+            <li><a href="imar-durumu.html">İmar Durumu Sorgula</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Analiz ve Fiyat</h4>
+          <ul>
+            <li><a href="fiyat-analizi.html">Fiyat Analizi</a></li>
+            <li><a href="harita.html">Fiyat Haritası</a></li>
+            <li><a href="imar-durumu.html">TAKS / KAKS Hesapla</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Tanıtım Videoları</h4>
+          <ul>
+            <li><a href="drone.html">Ücretsiz Tanıtım Videosu</a></li>
+            <li><a href="drone.html">Sanal Drone</a></li>
+            <li><a href="drone.html">360° Tur</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>İletişim</h4>
+          <ul>
+            <li>Saray Emlak Gayrimenkul</li>
+            <li>Amasya / Türkiye</li>
+            <li>info@sarayemlak.example</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="legal-grid">
+        <div><strong>Resmi belge değildir</strong>İmar planı, fiyat ve risk bilgileri açık verilerden derlenir; işlem öncesi ilgili belediye ve tapu müdürlüğünden teyit ediniz.</div>
+        <div><strong>Videolar canlandırmadır</strong>Sanal drone videoları ve 360° turlar uydu görüntüsü üzerinden üretilir.</div>
+        <div><strong>Google AI (Gemini) Entegrasyonu</strong>Gemini API anahtarı yapılandırıldığında canlı yapay zeka danışmanı aktifleşir.</div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Saray Emlak Gayrimenkul · Tüm hakları saklıdır.</span>
+        <span>Türkçe · Harita &amp; AI PropTech</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="cookie-bar" id="cookie-bar">
+    <span>Bu sitede deneyimi iyileştirmek için çerezler kullanılmaktadır.</span>
+    <button type="button" class="btn btn-primary btn-sm" id="cookie-ok">Tamam</button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

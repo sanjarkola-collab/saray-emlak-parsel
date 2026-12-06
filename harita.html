@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>3B Parsel Haritası · Saray Emlak Gayrimenkul</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/harita.css" />
+</head>
+<body class="harita-body">
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#14305A"/>
+          <path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/>
+          <path d="M12 22v-6h8v6" fill="#FFFFFF"/>
+        </svg>
+        <span>Saray Emlak</span>
+        <small>3B Harita</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html" class="active">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="drone.html">Drone Stüdyo</a>
+        <a href="index.html">Ana Sayfa</a>
+      </nav>
+      <div class="header-actions">
+        <a href="drone.html" class="btn btn-accent btn-sm">Video Oluştur</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="map-stage">
+    <div id="map"></div>
+
+    <div class="map-top-left">
+      <form class="map-search-box" id="top-search-form">
+        <span style="font-size:12px;font-weight:800;color:var(--navy);">TR</span>
+        <input type="text" id="top-search-input" placeholder="Yer, mahalle ya da ada/parsel ara" aria-label="Parsel ara" />
+        <button type="submit" class="btn btn-accent btn-sm">Ara</button>
+      </form>
+
+      <div class="map-pills">
+        <button type="button" class="map-pill" id="pill-layers">Katmanlar</button>
+        <button type="button" class="map-pill" id="pill-history">Sorgulanan Parseller</button>
+        <a href="drone.html" class="map-pill">Drone Stüdyo</a>
+      </div>
+
+      <section class="map-panel" aria-label="Parsel Sorgulama">
+        <div class="map-panel-head">
+          <h2 id="panel-title">Parseli bulun</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-back-search" style="display:none;">← Yeni Arama</button>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <strong>Haritaya dokununca sorgula</strong>
+            <span>Kapalıyken haritayı rahatça kaydırırsınız</span>
+          </div>
+          <input type="checkbox" id="toggle-click-query" checked aria-label="Haritaya dokununca sorgula" />
+        </div>
+
+        <form id="parcel-find-form">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="sel-il">İl</label>
+              <select id="sel-il"><option value="">İl seçin</option></select>
+            </div>
+            <div class="field">
+              <label for="sel-ilce">İlçe</label>
+              <select id="sel-ilce"><option value="">—</option></select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="sel-mahalle">Mahalle / köy</label>
+            <select id="sel-mahalle"><option value="">—</option></select>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="inp-ada">Ada</label>
+              <input type="text" id="inp-ada" placeholder="Ada No" />
+            </div>
+            <div class="field">
+              <label for="inp-parsel">Parsel</label>
+              <input type="text" id="inp-parsel" placeholder="Parsel No" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Parseli bul</button>
+        </form>
+
+        <div id="panel-body" style="display:none;"></div>
+
+        <div class="layer-drawer" id="layer-drawer" style="display:none;">
+          <label class="layer-toggle"><span>Kadastral Parsel Sınırları</span><input type="checkbox" id="chk-parcel-layer" checked /></label>
+          <label class="layer-toggle"><span>İmar Planı Önizleme</span><input type="checkbox" checked /></label>
+          <label class="layer-toggle"><span>Deprem &amp; Fay Katmanı</span><input type="checkbox" checked /></label>
+        </div>
+      </section>
+    </div>
+
+    <div class="map-right-tools">
+      <button type="button" class="tool-btn" id="btn-locate" title="Parsele Odaklan">⌖</button>
+      <button type="button" class="tool-btn" id="btn-zoom-in" title="Yakınlaştır">+</button>
+      <button type="button" class="tool-btn" id="btn-zoom-out" title="Uzaklaştır">−</button>
+      <button type="button" class="tool-btn active-3d" id="btn-3d" title="3B Açı">3B</button>
+      <button type="button" class="basemap-btn" id="btn-basemap" title="Altlık Değiştir">Uydu</button>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/harita.js"></script>
+</body>
+</html>
