@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Taşınmaz İhaleleri (İcra · İzale-i Şuyu · Hazine) · Saray Emlak Gayrimenkul</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>İhale Takip</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html" class="active">İhaleler</a>
+        <a href="drone.html">Drone Stüdyo</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
+      </nav>
+      <div class="header-actions">
+        <a href="harita.html" class="btn btn-primary btn-sm">3B Harita</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
+
+  <main class="container page-shell">
+    <span class="eyebrow">İCRA · İZALE-İ ŞUYU · HAZİNE / MİLLİ EMLAK</span>
+    <h1 style="margin:0 0 8px;font-size:32px;">Taşınmaz İhale Takip Panosu</h1>
+    <p style="margin:0 0 22px;color:var(--ink-2);max-width:740px;">
+      Amasya öncelikli ve Türkiye 81 il genelindeki icra, ortaklığın giderilmesi (izale-i şuyu) ve Milli Emlak Hazine taşınmaz ihalelerini muhammen bedel, teminat ve risk notlarıyla takip edin.
+    </p>
+
+    <div class="card-surface" style="margin-bottom:24px;">
+      <div class="filter-bar">
+        <input type="text" id="ih-q" placeholder="İl, ilçe, dosya no veya nitelik ara..." style="flex:1;min-width:190px;" />
+        <select id="ih-il">
+          <option value="">Tüm İller (Amasya Öncelikli)</option>
+          <option value="Amasya">Amasya ★</option>
+          <option value="İstanbul">İstanbul</option>
+          <option value="Ankara">Ankara</option>
+          <option value="Samsun">Samsun</option>
+        </select>
+        <select id="ih-tur">
+          <option value="">Tüm İhale Türleri</option>
+          <option value="İcra">İcra (e-Satış)</option>
+          <option value="İzale-i Şuyu">İzale-i Şuyu</option>
+          <option value="Hazine">Hazine / Milli Emlak</option>
+        </select>
+        <span id="ih-count" class="tag-info">Yükleniyor...</span>
+      </div>
+
+      <div id="ihale-grid" class="grid-2-resp"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initAsistan } from "./js/asistan.js";
+    import { formatTRY } from "./js/data/parcels.js";
+
+    initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
+    const qEl = document.getElementById("ih-q");
+    const ilEl = document.getElementById("ih-il");
+    const turEl = document.getElementById("ih-tur");
+    const grid = document.getElementById("ihale-grid");
+    const countEl = document.getElementById("ih-count");
+
+    async function loadIhaleler() {
+      const qs = new URLSearchParams({ q: qEl.value, il: ilEl.value, tur: turEl.value });
+      const res = await fetch(`/api/ihaleler?${qs}`);
+      const data = await res.json();
+      const list = data.ihaleler || [];
+      countEl.textContent = `${list.length} Aktif İhale`;
+      grid.innerHTML = list.map((ih) => `
+        <article class="province-card ${ih.il === "Amasya" ? "featured" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="${ih.tur === "Hazine" ? "tag-ok" : ih.tur === "İzale-i Şuyu" ? "tag-info" : "tag-warn"}">${ih.tur}</span>
+            <span style="font-size:12px;color:var(--ink-3);font-weight:700;">${ih.dosya_no} · ${ih.tarih}</span>
+          </div>
+          <strong style="font-size:16px;color:var(--navy);">${ih.il} / ${ih.ilce} · ${ih.mahalle}</strong>
+          <div style="font-size:13px;color:var(--ink-1);font-weight:600;">${ih.nitelik}</div>
+          <div style="font-size:12px;color:var(--ink-3);">${ih.kurum}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
+            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(ih.muhammen_bedel)}</strong><span>Muhammen Bedel</span></div>
+            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(ih.teminat)}</strong><span>Teminat (%10)</span></div>
+          </div>
+          <div style="font-size:12px;background:var(--paper);padding:8px 10px;border-radius:8px;color:var(--ink-2);">
+            <strong>Mevzuat / Risk Notu:</strong> ${ih.risk_notu}
+          </div>
+        </article>
+      `).join("") || `<p style="color:var(--ink-3);">Filtreye uygun ihale bulunamadı.</p>`;
+    }
+
+    [qEl, ilEl, turEl].forEach((el) => el.addEventListener("input", loadIhaleler));
+    loadIhaleler();
+  </script>
+</body>
+</html>

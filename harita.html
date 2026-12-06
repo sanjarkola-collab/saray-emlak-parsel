@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>3B Parsel Haritası · Saray Emlak Gayrimenkul</title>
+  <title>3B Parsel Haritası · Amasya &amp; Türkiye Geneli · Saray Emlak Gayrimenkul</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/main.css" />
@@ -25,14 +25,32 @@
         <a href="harita.html" class="active">Harita</a>
         <a href="imar-durumu.html">İmar Durumu</a>
         <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
         <a href="drone.html">Drone Stüdyo</a>
-        <a href="index.html">Ana Sayfa</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
       </nav>
       <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-scope-toggle">Türkiye (81 İl)</button>
         <a href="drone.html" class="btn btn-accent btn-sm">Video Oluştur</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
       </div>
     </div>
   </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
 
   <main class="map-stage">
     <div id="map"></div>
@@ -40,14 +58,14 @@
     <div class="map-top-left">
       <form class="map-search-box" id="top-search-form">
         <span style="font-size:12px;font-weight:800;color:var(--navy);">TR</span>
-        <input type="text" id="top-search-input" placeholder="Yer, mahalle ya da ada/parsel ara" aria-label="Parsel ara" />
+        <input type="text" id="top-search-input" placeholder="Amasya 124/12, Merzifon veya 81 il ara" aria-label="Parsel ara" />
         <button type="submit" class="btn btn-accent btn-sm">Ara</button>
       </form>
 
       <div class="map-pills">
         <button type="button" class="map-pill" id="pill-layers">Katmanlar</button>
-        <button type="button" class="map-pill" id="pill-history">Sorgulanan Parseller</button>
-        <a href="drone.html" class="map-pill">Drone Stüdyo</a>
+        <button type="button" class="map-pill" id="pill-measure">Mesafe / Alan Ölç</button>
+        <button type="button" class="map-pill" id="pill-history">Sorgulananlar</button>
       </div>
 
       <section class="map-panel" aria-label="Parsel Sorgulama">
@@ -64,14 +82,20 @@
           <input type="checkbox" id="toggle-click-query" checked aria-label="Haritaya dokununca sorgula" />
         </div>
 
+        <div id="measure-box" style="display:none;background:var(--hot-soft);border:1px solid var(--orange);border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;">
+          <strong style="display:block;color:var(--hot-yazi);margin-bottom:4px;">Mesafe / Alan Ölçüm Modu Aktif</strong>
+          <div id="measure-output">Haritada en az 2 noktaya tıklayın (alan için 3+ nokta).</div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-clear" style="margin-top:6px;">Ölçümü Temizle</button>
+        </div>
+
         <form id="parcel-find-form">
           <div class="form-grid-2">
             <div class="field">
-              <label for="sel-il">İl</label>
+              <label for="sel-il">İl (81 İl)</label>
               <select id="sel-il"><option value="">İl seçin</option></select>
             </div>
             <div class="field">
-              <label for="sel-ilce">İlçe</label>
+              <label for="sel-ilce">İlçe (973 İlçe)</label>
               <select id="sel-ilce"><option value="">—</option></select>
             </div>
           </div>
@@ -103,7 +127,7 @@
     </div>
 
     <div class="map-right-tools">
-      <button type="button" class="tool-btn" id="btn-locate" title="Parsele Odaklan">⌖</button>
+      <button type="button" class="tool-btn" id="btn-locate" title="Amasya Merkeze Odaklan">⌖</button>
       <button type="button" class="tool-btn" id="btn-zoom-in" title="Yakınlaştır">+</button>
       <button type="button" class="tool-btn" id="btn-zoom-out" title="Uzaklaştır">−</button>
       <button type="button" class="tool-btn active-3d" id="btn-3d" title="3B Açı">3B</button>

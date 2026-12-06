@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Amasya Portföy &amp; CRM Eşleştirme · Saray Emlak Gayrimenkul</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>Portföy &amp; CRM</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html" class="active">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
+        <a href="drone.html">Drone Stüdyo</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
+      </nav>
+      <div class="header-actions">
+        <a href="https://sarayemlakamasya.sahibinden.com/" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">Sahibinden Mağaza ↗</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
+
+  <main class="container page-shell">
+    <div class="grid-2-resp" style="margin-bottom:24px;align-items:stretch;">
+      <div class="card-dark">
+        <span class="eyebrow">KURUMSAL OFİS &amp; PORTFÖY</span>
+        <h1 style="margin:0 0 8px;font-size:28px;color:#fff;">Saray Emlak Gayrimenkul · Amasya</h1>
+        <p style="margin:0 0 14px;color:rgba(255,255,255,0.82);font-size:14px;">
+          Amasya Merkez ve 7 ilçesinde (Merzifon, Suluova, Taşova, Göynücek, Gümüşhacıköy, Hamamözü) EİDS yetki belgeli arsa, tarla, konut ve ticari portföyler.
+        </p>
+        <div class="pill-row">
+          <a href="https://sarayemlakamasya.sahibinden.com/" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">Sahibinden Mağazasını Aç ↗</a>
+          <a href="belge-merkezi.html" class="btn btn-ghost btn-sm" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);">EİDS &amp; Yer Gösterme</a>
+        </div>
+      </div>
+
+      <div class="card-surface">
+        <strong style="display:block;color:var(--navy);margin-bottom:6px;">Sahibinden JSON / CSV İlan İçe Aktarma (SQLite)</strong>
+        <p style="margin:0 0 10px;font-size:12px;color:var(--ink-2);">
+          <strong>Güvenlik / Erişim Notu:</strong> <code>sarayemlakamasya.sahibinden.com</code> insan doğrulaması / Cloudflare (HTTP 403) koruması altındadır; sistem doğrulamayı asla atlatmaz. Canlı ilanlarınızı JSON veya CSV olarak aşağıdan yerel SQLite veritabanına (<code>data/saray_emlak.db</code>) aktarabilirsiniz.
+        </p>
+        <textarea id="import-text" rows="3" placeholder='[{"baslik":"Amasya Merkez 850 m2 Arsa","ilce":"Merkez","tip":"Arsa","durum":"Satılık","fiyat":12500000,"m2":850}]' style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);font-family:var(--mono);font-size:12px;margin-bottom:8px;"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-import">SQLite'a İçe Aktar</button>
+          <input type="file" id="import-file" accept=".json,.csv" style="font-size:12px;max-width:210px;" />
+          <span id="import-status" style="font-size:12px;color:var(--ok);font-weight:700;"></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="card-surface" style="margin-bottom:28px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+        <div>
+          <span class="eyebrow">YEREL SQLITE PORTFÖYÜ (data/saray_emlak.db)</span>
+          <h2 style="margin:0;font-size:22px;">Aktif Satılık &amp; Kiralık İlanlar</h2>
+        </div>
+        <span id="portfoy-count" class="tag-info">Yükleniyor...</span>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="f-q" placeholder="Mahalle, başlık veya ada/parsel ara..." style="flex:1;min-width:190px;" />
+        <select id="f-ilce">
+          <option value="">Tüm Amasya İlçeleri</option>
+          <option value="Merkez">Merkez</option>
+          <option value="Merzifon">Merzifon</option>
+          <option value="Suluova">Suluova</option>
+          <option value="Taşova">Taşova</option>
+          <option value="Gümüşhacıköy">Gümüşhacıköy</option>
+          <option value="Göynücek">Göynücek</option>
+          <option value="Hamamözü">Hamamözü</option>
+        </select>
+        <select id="f-tip">
+          <option value="">Tüm Tipler</option>
+          <option value="Arsa">Arsa</option>
+          <option value="Tarla">Tarla</option>
+          <option value="Konut">Konut</option>
+          <option value="Ticari">Ticari</option>
+        </select>
+        <select id="f-durum">
+          <option value="">Satılık + Kiralık</option>
+          <option value="Satılık">Satılık</option>
+          <option value="Kiralık">Kiralık</option>
+        </select>
+      </div>
+
+      <div id="portfoy-grid" class="grid-3-resp"></div>
+    </section>
+
+    <section class="card-surface" id="crm-bolum">
+      <span class="eyebrow">SQLITE CRM EŞLEŞTİRME MOTORU (/api/crm/eslestir)</span>
+      <h2 style="margin:0 0 8px;font-size:22px;">Alıcı Bütçe &amp; Portföy Eşleştirme</h2>
+      <p style="margin:0 0 16px;font-size:13px;color:var(--ink-2);">Müşteri bütçesi, tercih edilen ilçe ve minimum m² değerine göre en uyumlu portföyleri puanlayın.</p>
+
+      <form id="crm-form" class="filter-bar">
+        <input type="number" id="crm-butce" value="28000000" placeholder="Maks. Bütçe (TL)" />
+        <select id="crm-ilce">
+          <option value="">İlçe (Tümü)</option>
+          <option value="Merkez" selected>Merkez</option>
+          <option value="Merzifon">Merzifon</option>
+          <option value="Suluova">Suluova</option>
+          <option value="Taşova">Taşova</option>
+          <option value="Hamamözü">Hamamözü</option>
+        </select>
+        <select id="crm-tip">
+          <option value="">Tip (Tümü)</option>
+          <option value="Arsa" selected>Arsa</option>
+          <option value="Ticari">Ticari</option>
+          <option value="Tarla">Tarla</option>
+          <option value="Konut">Konut</option>
+        </select>
+        <input type="number" id="crm-minm2" value="800" placeholder="Min. m²" style="width:120px;" />
+        <button type="submit" class="btn btn-accent btn-sm">Eşleştir</button>
+      </form>
+
+      <div id="crm-results" class="grid-2-resp"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initAsistan } from "./js/asistan.js";
+    import { formatTRY } from "./js/data/parcels.js";
+
+    initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
+    const grid = document.getElementById("portfoy-grid");
+    const countEl = document.getElementById("portfoy-count");
+    const fQ = document.getElementById("f-q");
+    const fIlce = document.getElementById("f-ilce");
+    const fTip = document.getElementById("f-tip");
+    const fDurum = document.getElementById("f-durum");
+
+    async function loadPortfoy() {
+      const qs = new URLSearchParams({ q: fQ.value, ilce: fIlce.value, tip: fTip.value, durum: fDurum.value });
+      try {
+        const res = await fetch(`/api/portfoy?${qs}`);
+        const data = await res.json();
+        const list = data.portfoy || [];
+        countEl.textContent = `${list.length} Portföy`;
+        grid.innerHTML = list.length
+          ? list.map((p) => `
+              <article class="province-card">
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                  <span class="${p.durum === "Kiralık" ? "tag-info" : "tag-ok"}">${p.durum} · ${p.tip}</span>
+                  <span class="${p.kaynak === "sahibinden-import" ? "tag-warn" : "tag-info"}">${p.kaynak === "sahibinden-import" ? "Sahibinden İçe Aktarım" : "Kurumsal Vitrin"}</span>
+                </div>
+                <strong style="font-size:15px;color:var(--navy);line-height:1.35;">${p.baslik}</strong>
+                <div style="font-size:12px;color:var(--ink-3);">${p.il} / ${p.ilce} · ${p.mahalle || ""} · Ada/Parsel: ${p.ada_parsel || "—"}</div>
+                <div style="font-size:18px;font-weight:800;color:var(--hot-yazi);">${formatTRY(p.fiyat)}${p.durum === "Kiralık" ? " / ay" : ""}</div>
+                <div style="font-size:12px;color:var(--ink-2);">${Number(p.m2 || 0).toLocaleString("tr-TR")} m² · ${p.imar || ""}</div>
+                <p style="margin:4px 0 8px;font-size:12px;color:var(--ink-2);">${p.ozet || ""}</p>
+                <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
+                  <a href="harita.html?q=${encodeURIComponent(p.ilce + " " + (p.ada_parsel || ""))}" class="btn btn-primary btn-sm">Haritada Gör</a>
+                  <a href="${p.sahibinden_url || "https://sarayemlakamasya.sahibinden.com/"}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Mağaza ↗</a>
+                </div>
+              </article>
+            `).join("")
+          : `<p style="color:var(--ink-3);">Filtreye uygun portföy bulunamadı.</p>`;
+      } catch {
+        countEl.textContent = "Sunucu çevrimdışı";
+      }
+    }
+
+    [fQ, fIlce, fTip, fDurum].forEach((el) => el.addEventListener("input", loadPortfoy));
+    loadPortfoy();
+
+    const importText = document.getElementById("import-text");
+    const importFile = document.getElementById("import-file");
+    const importStatus = document.getElementById("import-status");
+
+    importFile.addEventListener("change", async () => {
+      const file = importFile.files?.[0];
+      if (file) importText.value = await file.text();
+    });
+
+    document.getElementById("btn-import").addEventListener("click", async () => {
+      const raw = importText.value.trim();
+      if (!raw) { importStatus.textContent = "JSON veya CSV yapıştırın."; return; }
+      const isJson = raw.startsWith("[") || raw.startsWith("{");
+      const res = await fetch("/api/portfoy/import", {
+        method: "POST",
+        headers: { "Content-Type": isJson ? "application/json" : "text/csv" },
+        body: raw
+      });
+      const data = await res.json();
+      importStatus.textContent = `${data.imported || 0} ilan SQLite veritabanına eklendi!`;
+      loadPortfoy();
+    });
+
+    const crmForm = document.getElementById("crm-form");
+    const crmResults = document.getElementById("crm-results");
+
+    async function runCrm() {
+      const qs = new URLSearchParams({
+        butce: document.getElementById("crm-butce").value,
+        ilce: document.getElementById("crm-ilce").value,
+        tip: document.getElementById("crm-tip").value,
+        minM2: document.getElementById("crm-minm2").value
+      });
+      const res = await fetch(`/api/crm/eslestir?${qs}`);
+      const data = await res.json();
+      crmResults.innerHTML = (data.eslesmeler || []).slice(0, 4).map((m) => `
+        <div class="province-card featured">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:var(--navy);">${m.baslik}</strong>
+            <span class="tag-ok">Uyum %${m.uyumSkoru}</span>
+          </div>
+          <div style="font-size:13px;font-weight:700;color:var(--hot-yazi);">${formatTRY(m.fiyat)} · ${Number(m.m2).toLocaleString("tr-TR")} m²</div>
+          <div style="font-size:12px;color:var(--ink-2);">${(m.gerekce || []).join(" · ")}</div>
+        </div>
+      `).join("") || `<p style="color:var(--ink-3);">Bu kriterlere uygun eşleşme bulunamadı.</p>`;
+    }
+
+    crmForm.addEventListener("submit", (e) => { e.preventDefault(); runCrm(); });
+    runCrm();
+  </script>
+</body>
+</html>

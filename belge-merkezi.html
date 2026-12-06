@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Belge Merkezi · Parsel Ekspertiz Karnesi, EİDS &amp; Yer Gösterme · Saray Emlak</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>Belge Merkezi</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="ihaleler.html">İhaleler</a>
+        <a href="drone.html">Drone Stüdyo</a>
+        <a href="belge-merkezi.html" class="active">Belge Merkezi</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="btn btn-accent btn-sm" id="btn-print">PDF / Yazdır</button>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="imar-durumu.html">İmar Durumu &amp; TAKS/KAKS</a>
+      <a href="fiyat-analizi.html">Fiyat Analizi &amp; IQR</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="ihaleler.html">Taşınmaz İhaleleri</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi &amp; Ekspertiz</a>
+    </div>
+  </div>
+
+  <main class="container page-shell">
+    <div class="no-print" style="margin-bottom:20px;">
+      <span class="eyebrow">SARAY EMLAK BELGE &amp; EKSPERTİZ MERKEZİ</span>
+      <h1 style="margin:0 0 8px;font-size:32px;">Parsel Ekspertiz Karnesi, EİDS &amp; Tutanağı</h1>
+      <div class="filter-bar" style="margin-top:14px;">
+        <select id="doc-parcel" style="min-width:260px;"></select>
+        <div class="seg-tabs">
+          <button type="button" class="seg-tab active" data-doc="ekspertiz">Ekspertiz Karnesi</button>
+          <button type="button" class="seg-tab" data-doc="eids">EİDS Yetki Belgesi</button>
+          <button type="button" class="seg-tab" data-doc="tutanak">Yer Gösterme Tutanağı</button>
+        </div>
+        <a id="btn-csv" class="btn btn-ghost btn-sm" download>CSV İndir</a>
+        <a id="btn-json" class="btn btn-ghost btn-sm" target="_blank">JSON İndir</a>
+      </div>
+    </div>
+
+    <section class="doc-sheet" id="doc-preview">Yükleniyor...</section>
+  </main>
+
+  <script type="module">
+    import { PARCELS, formatTRY } from "./js/data/parcels.js";
+    import { initAsistan } from "./js/asistan.js";
+
+    initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
+    const sel = document.getElementById("doc-parcel");
+    const preview = document.getElementById("doc-preview");
+    const btnCsv = document.getElementById("btn-csv");
+    const btnJson = document.getElementById("btn-json");
+    let currentTab = "ekspertiz";
+
+    PARCELS.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel}`;
+      sel.appendChild(opt);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("id") && PARCELS.some((x) => x.id === params.get("id"))) {
+      sel.value = params.get("id");
+    }
+
+    async function renderDoc() {
+      const id = sel.value;
+      btnCsv.href = `/api/belge/ekspertiz/${encodeURIComponent(id)}?format=csv`;
+      btnJson.href = `/api/belge/ekspertiz/${encodeURIComponent(id)}`;
+
+      let karne = null;
+      try {
+        const res = await fetch(`/api/belge/ekspertiz/${encodeURIComponent(id)}`);
+        if (res.ok) karne = await res.json();
+      } catch {}
+      const p = karne?.parsel || PARCELS.find((x) => x.id === id) || PARCELS[0];
+      const imar = karne?.imarAnalizi?.sonuc3194 || {
+        tabanAlaniM2: Math.round(p.alanM2 * p.taks),
+        toplamInsaatM2: Math.round(p.alanM2 * p.kaks),
+        katAdedi: Math.max(1, Math.round(p.kaks / Math.max(0.05, p.taks))),
+        dopKesintiM2: Math.round(p.alanM2 * (p.dopOrani || 0))
+      };
+
+      const today = new Date().toLocaleDateString("tr-TR");
+
+      if (currentTab === "ekspertiz") {
+        preview.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong style="font-size:20px;color:var(--navy);">SARAY EMLAK GAYRİMENKUL · PARSEL EKSPERTİZ KARNESİ</strong>
+              <div style="font-size:12px;color:var(--ink-3);">Amasya Merkez &amp; Türkiye Geneli · https://sarayemlakamasya.sahibinden.com/</div>
+            </div>
+            <div style="text-align:right;font-size:12px;">
+              <div><strong>Rapor No:</strong> ${karne?.raporNo || "SE-EXP"}</div>
+              <div><strong>Tarih:</strong> ${today}</div>
+            </div>
+          </div>
+
+          <div class="grid-4-resp" style="margin-bottom:18px;">
+            <div class="kpi-box"><strong>${p.il} / ${p.ilce}</strong><span>${p.mahalle} · Ada ${p.ada}/${p.parsel}</span></div>
+            <div class="kpi-box"><strong>${p.alanM2.toLocaleString("tr-TR")} m²</strong><span>${p.nitelik}</span></div>
+            <div class="kpi-box"><strong>${formatTRY(p.tasinmazDeger)}</strong><span>Tahmini Değer (${p.fiyatM2.toLocaleString("tr-TR")} ₺/m²)</span></div>
+            <div class="kpi-box"><strong>TAKS ${p.taks} / KAKS ${p.kaks}</strong><span>${p.imarDurumu}</span></div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table class="data-table">
+              <thead><tr><th>Teknik Parametre</th><th>Değer</th><th>Mevzuat / Not</th></tr></thead>
+              <tbody>
+                <tr><td>Maksimum Taban Alanı</td><td>${imar.tabanAlaniM2.toLocaleString("tr-TR")} m²</td><td>3194 İmar Kanunu</td></tr>
+                <tr><td>Toplam İnşaat Alanı (KAKS)</td><td>${imar.toplamInsaatM2.toLocaleString("tr-TR")} m²</td><td>Tahmini ${imar.katAdedi} Kat</td></tr>
+                <tr><td>18. Madde DOP Kesintisi</td><td>${imar.dopKesintiM2.toLocaleString("tr-TR")} m²</td><td>Yasal üst sınır %45</td></tr>
+                <tr><td>5403 Toprak Koruma Durumu</td><td>${p.kanun5403 ? "Tarım Arazisi (Kısıtlı)" : "İmar Planı İçinde"}</td><td>${p.kanun5403 ? "20.000 m² altı ifraz yasak" : "Yapılaşmaya uygun"}</td></tr>
+                <tr><td>Deprem &amp; Fay Mesafesi</td><td>${p.depremRiski}</td><td>En yakın fay: ${p.fayMesafesiKm} km</td></tr>
+                <tr><td>Rakım &amp; Eğim</td><td>${p.rakimM || 410} m · %${p.egimYuzde}</td><td>Yol cephesi: ${p.yolCephesiM} m</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="font-size:12px;color:var(--ink-3);margin:0;"><strong>Yasal Uyarı:</strong> ${karne?.yasalNot || "Bilgi amaçlı ön ekspertiz raporudur; resmi işlemler için TKGM ve Belediye e-İmar kayıtları esas alınır."}</p>
+        `;
+      } else if (currentTab === "eids") {
+        preview.innerHTML = `
+          <h2 style="margin:0 0 10px;color:var(--navy);">EİDS (Elektronik İlan Doğrulama Sistemi) Yetkilendirme Şablonu</h2>
+          <p style="font-size:13px;color:var(--ink-2);">Ticaret Bakanlığı Taşınmaz Ticareti Hakkında Yönetmelik uyarınca, aşağıdaki taşınmazın satış/pazarlama ilanı için <strong>Saray Emlak Gayrimenkul</strong> e-Devlet EİDS üzerinden yetkilendirilmiştir.</p>
+          <div class="table-wrap" style="margin:14px 0;">
+            <table class="data-table">
+              <tbody>
+                <tr><th>Taşınmaz Kimliği</th><td>${p.il} / ${p.ilce} / ${p.mahalle} — Ada ${p.ada}, Parsel ${p.parsel} (${p.alanM2} m²)</td></tr>
+                <tr><th>Yetkili Emlak İşletmesi</th><td>Saray Emlak Gayrimenkul · Amasya</td></tr>
+                <tr><th>Yetki Süresi</th><td>3 Ay (e-Devlet EİDS üzerinden malik onaylı)</td></tr>
+                <tr><th>Hizmet Bedeli Oranı</th><td>Satışta %2 + KDV (Alıcı) / %2 + KDV (Satıcı) — Yönetmelik Üst Sınırı</td></tr>
+                <tr><th>Düzenleme Tarihi</th><td>${today}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="grid-2-resp" style="margin-top:24px;font-size:13px;">
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Taşınmaz Sahibi / Vekili</strong><br/>Ad Soyad / İmza</div>
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Saray Emlak Gayrimenkul</strong><br/>Yetkili Danışman / Kaşe-İmza</div>
+          </div>
+        `;
+      } else {
+        preview.innerHTML = `
+          <h2 style="margin:0 0 10px;color:var(--navy);">Taşınmaz Yer Gösterme Tutanağı</h2>
+          <p style="font-size:13px;color:var(--ink-2);">İşbu tutanak, aşağıda bilgileri yer alan taşınmazın <strong>Saray Emlak Gayrimenkul</strong> aracılığıyla alıcı adayına fiilen gösterildiğini belgelemek amacıyla düzenlenmiştir.</p>
+          <div class="table-wrap" style="margin:14px 0;">
+            <table class="data-table">
+              <tbody>
+                <tr><th>Gösterilen Taşınmaz</th><td>${p.il} / ${p.ilce} / ${p.mahalle} — Ada ${p.ada}/${p.parsel} (${p.nitelik}, ${p.alanM2} m²)</td></tr>
+                <tr><th>Güncel İlan / Değer Bandı</th><td>${formatTRY(p.tasinmazDeger)} (${p.emsalBand})</td></tr>
+                <tr><th>Alıcı Adayı Ad Soyad / TC</th><td>................................................................................</td></tr>
+                <tr><th>Alıcı İletişim (KVKK Onaylı)</th><td>................................................................................</td></tr>
+                <tr><th>Gösterim Tarih / Saat</th><td>${today} · Saat: ____ : ____</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="font-size:12px;color:var(--ink-2);">Alıcı adayı, bu taşınmazı kendisi veya 1. derece yakınları/şirketi adına emlak işletmesini devre dışı bırakarak satın alması halinde yasal hizmet bedelini ödemeyi kabul eder.</p>
+          <div class="grid-2-resp" style="margin-top:24px;font-size:13px;">
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Alıcı Adayı</strong><br/>İmza</div>
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Saray Emlak Gayrimenkul</strong><br/>Danışman İmza</div>
+          </div>
+        `;
+      }
+    }
+
+    document.querySelectorAll("[data-doc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-doc]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.doc;
+        renderDoc();
+      });
+    });
+
+    document.getElementById("btn-print").addEventListener("click", () => window.print());
+    sel.addEventListener("change", renderDoc);
+    renderDoc();
+  </script>
+</body>
+</html>
