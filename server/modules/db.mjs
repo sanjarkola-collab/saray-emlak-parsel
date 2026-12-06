@@ -333,6 +333,7 @@ export function getDb() {
     );
   `);
 
+  // Seed parcels
   const insertParcel = db.prepare(`
     INSERT OR REPLACE INTO parcels
     (id, il, ilce, mahalle, ada, parsel, alan_m2, nitelik, imar_durumu, taks, kaks, fiyat_m2, tasinmaz_deger, payload_json)
@@ -346,6 +347,7 @@ export function getDb() {
     );
   }
 
+  // Seed portfoy if empty
   const portfoyCount = db.prepare("SELECT COUNT(*) AS c FROM portfoy").get().c;
   if (portfoyCount === 0) {
     const ins = db.prepare(`
@@ -361,6 +363,7 @@ export function getDb() {
     }
   }
 
+  // Seed ihaleler if empty
   const ihaleCount = db.prepare("SELECT COUNT(*) AS c FROM ihaleler").get().c;
   if (ihaleCount === 0) {
     const ins = db.prepare(`
@@ -375,6 +378,7 @@ export function getDb() {
     }
   }
 
+  // Seed musteriler if empty
   const musCount = db.prepare("SELECT COUNT(*) AS c FROM musteriler").get().c;
   if (musCount === 0) {
     const ins = db.prepare(`
@@ -406,6 +410,41 @@ export function listPortfoy({ ilce = "", tip = "", durum = "", q = "" } = {}) {
   });
 }
 
+export function parseTurkishNumber(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+  let s = String(val ?? "").trim();
+  if (!s) return 0;
+  // Strip currency/unit text, keep digits, dot, comma, minus
+  s = s.replace(/[^\d.,-]/g, "");
+  if (!s) return 0;
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+  if (hasComma && hasDot) {
+    // Whichever appears last is the decimal separator (e.g. "4.850.000,50" vs "4,850,000.50")
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (hasComma) {
+    // Single comma with 1-2 decimals => decimal comma; multiple commas or 3 trailing digits => thousands
+    const parts = s.split(",");
+    if (parts.length === 2 && parts[1].length <= 2) {
+      s = `${parts[0]}.${parts[1]}`;
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (hasDot) {
+    const parts = s.split(".");
+    // Multiple dots (e.g. 12.500.000) or Turkish thousands pattern (e.g. 1.420 or 5.400)
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1)) {
+      s = s.replace(/\./g, "");
+    }
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
 export function importPortfoyRecords(records = []) {
   if (!Array.isArray(records) || records.length === 0) {
     return { imported: 0, errors: ["Geçerli kayıt dizisi bulunamadı."] };
@@ -420,13 +459,15 @@ export function importPortfoyRecords(records = []) {
   const errors = [];
   records.forEach((raw, idx) => {
     const baslik = String(raw.baslik || raw.title || "").trim();
-    const fiyat = Number(String(raw.fiyat || raw.price || 0).replace(/[^\d.]/g, ""));
-    const m2 = Number(String(raw.m2 || raw.alan || 0).replace(/[^\d.]/g, ""));
+    const fiyat = parseTurkishNumber(raw.fiyat ?? raw.price ?? 0);
+    const m2 = parseTurkishNumber(raw.m2 ?? raw.alan ?? 0);
     if (!baslik) {
       errors.push(`Satır ${idx + 1}: başlık eksik.`);
       return;
     }
     const id = String(raw.id || `IMP-${Date.now()}-${idx + 1}`).slice(0, 48);
+    const rawUrl = String(raw.sahibinden_url || raw.url || "https://sarayemlakamasya.sahibinden.com/").trim();
+    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : "https://sarayemlakamasya.sahibinden.com/";
     ins.run(
       id,
       baslik.slice(0, 180),
@@ -435,12 +476,12 @@ export function importPortfoyRecords(records = []) {
       String(raw.mahalle || "").trim(),
       String(raw.tip || "Arsa").trim(),
       String(raw.durum || "Satılık").trim(),
-      Number.isFinite(fiyat) ? fiyat : 0,
-      Number.isFinite(m2) ? m2 : 0,
+      fiyat,
+      m2,
       String(raw.ada_parsel || raw.adaParsel || "—").trim(),
       String(raw.imar || "Belirtilmedi").trim(),
       "sahibinden-import",
-      String(raw.sahibinden_url || raw.url || "https://sarayemlakamasya.sahibinden.com/").trim(),
+      safeUrl,
       String(raw.ozet || "Kullanıcı tarafından Sahibinden JSON/CSV aktarımı ile eklendi.").trim()
     );
     imported += 1;
@@ -448,19 +489,60 @@ export function importPortfoyRecords(records = []) {
   return { imported, errors };
 }
 
+function parseCsvLine(line, delim) {
+  const cols = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      cols.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cols.push(cur.trim());
+  return cols;
+}
+
 export function parseCsvToObjects(csvText) {
-  const lines = String(csvText || "")
+  const cleaned = String(csvText || "").replace(/^\uFEFF/, "");
+  const lines = cleaned
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return [];
-  const delim = lines[0].includes(";") ? ";" : ",";
-  const headers = lines[0].split(delim).map((h) => h.trim().replace(/^"|"$/g, ""));
+  // Detect delimiter outside quotes on header line
+  const headerLine = lines[0];
+  let semiCount = 0;
+  let commaCount = 0;
+  let inQ = false;
+  for (let i = 0; i < headerLine.length; i++) {
+    if (headerLine[i] === '"') inQ = !inQ;
+    else if (!inQ && headerLine[i] === ";") semiCount++;
+    else if (!inQ && headerLine[i] === ",") commaCount++;
+  }
+  const delim = semiCount > commaCount ? ";" : ",";
+  const headers = parseCsvLine(headerLine, delim).map((h) => h.replace(/^\uFEFF/, "").trim());
   return lines.slice(1).map((line) => {
-    const cols = line.split(delim).map((c) => c.trim().replace(/^"|"$/g, ""));
+    const cols = parseCsvLine(line, delim);
     const obj = {};
     headers.forEach((h, i) => {
-      obj[h] = cols[i] ?? "";
+      if (h) obj[h] = cols[i] ?? "";
     });
     return obj;
   });

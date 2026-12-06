@@ -18,11 +18,12 @@ export function computePolygonAreaM2(coords = []) {
   const mPerDegLat = 111320;
   const mPerDegLon = 111320 * Math.cos((meanLat * Math.PI) / 180);
   let area = 0;
-  for (let i = 0; i < coords.length - 1; i++) {
+  for (let i = 0; i < coords.length; i++) {
+    const next = coords[(i + 1) % coords.length];
     const x1 = coords[i][0] * mPerDegLon;
     const y1 = coords[i][1] * mPerDegLat;
-    const x2 = coords[i + 1][0] * mPerDegLon;
-    const y2 = coords[i + 1][1] * mPerDegLat;
+    const x2 = next[0] * mPerDegLon;
+    const y2 = next[1] * mPerDegLat;
     area += x1 * y2 - x2 * y1;
   }
   return Math.round(Math.abs(area) / 2);

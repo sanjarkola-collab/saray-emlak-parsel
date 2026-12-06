@@ -72,6 +72,7 @@
       </div>
     </div>
 
+    <!-- Portföy Filtre & Liste -->
     <section class="card-surface" style="margin-bottom:28px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
         <div>
@@ -110,6 +111,7 @@
       <div id="portfoy-grid" class="grid-3-resp"></div>
     </section>
 
+    <!-- CRM Müşteri Bütçe Eşleştirme -->
     <section class="card-surface" id="crm-bolum">
       <span class="eyebrow">SQLITE CRM EŞLEŞTİRME MOTORU (/api/crm/eslestir)</span>
       <h2 style="margin:0 0 8px;font-size:22px;">Alıcı Bütçe &amp; Portföy Eşleştirme</h2>
@@ -123,6 +125,8 @@
           <option value="Merzifon">Merzifon</option>
           <option value="Suluova">Suluova</option>
           <option value="Taşova">Taşova</option>
+          <option value="Gümüşhacıköy">Gümüşhacıköy</option>
+          <option value="Göynücek">Göynücek</option>
           <option value="Hamamözü">Hamamözü</option>
         </select>
         <select id="crm-tip">
@@ -159,6 +163,15 @@
     const fTip = document.getElementById("f-tip");
     const fDurum = document.getElementById("f-durum");
 
+    const esc = (v) => String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+    const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "https://sarayemlakamasya.sahibinden.com/");
+
     async function loadPortfoy() {
       const qs = new URLSearchParams({ q: fQ.value, ilce: fIlce.value, tip: fTip.value, durum: fDurum.value });
       try {
@@ -170,17 +183,17 @@
           ? list.map((p) => `
               <article class="province-card">
                 <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
-                  <span class="${p.durum === "Kiralık" ? "tag-info" : "tag-ok"}">${p.durum} · ${p.tip}</span>
+                  <span class="${p.durum === "Kiralık" ? "tag-info" : "tag-ok"}">${esc(p.durum)} · ${esc(p.tip)}</span>
                   <span class="${p.kaynak === "sahibinden-import" ? "tag-warn" : "tag-info"}">${p.kaynak === "sahibinden-import" ? "Sahibinden İçe Aktarım" : "Kurumsal Vitrin"}</span>
                 </div>
-                <strong style="font-size:15px;color:var(--navy);line-height:1.35;">${p.baslik}</strong>
-                <div style="font-size:12px;color:var(--ink-3);">${p.il} / ${p.ilce} · ${p.mahalle || ""} · Ada/Parsel: ${p.ada_parsel || "—"}</div>
+                <strong style="font-size:15px;color:var(--navy);line-height:1.35;">${esc(p.baslik)}</strong>
+                <div style="font-size:12px;color:var(--ink-3);">${esc(p.il)} / ${esc(p.ilce)} · ${esc(p.mahalle || "")} · Ada/Parsel: ${esc(p.ada_parsel || "—")}</div>
                 <div style="font-size:18px;font-weight:800;color:var(--hot-yazi);">${formatTRY(p.fiyat)}${p.durum === "Kiralık" ? " / ay" : ""}</div>
-                <div style="font-size:12px;color:var(--ink-2);">${Number(p.m2 || 0).toLocaleString("tr-TR")} m² · ${p.imar || ""}</div>
-                <p style="margin:4px 0 8px;font-size:12px;color:var(--ink-2);">${p.ozet || ""}</p>
+                <div style="font-size:12px;color:var(--ink-2);">${Number(p.m2 || 0).toLocaleString("tr-TR")} m² · ${esc(p.imar || "")}</div>
+                <p style="margin:4px 0 8px;font-size:12px;color:var(--ink-2);">${esc(p.ozet || "")}</p>
                 <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
-                  <a href="harita.html?q=${encodeURIComponent(p.ilce + " " + (p.ada_parsel || ""))}" class="btn btn-primary btn-sm">Haritada Gör</a>
-                  <a href="${p.sahibinden_url || "https://sarayemlakamasya.sahibinden.com/"}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Mağaza ↗</a>
+                  <a href="harita.html?q=${encodeURIComponent(String(p.ilce || "") + " " + String(p.ada_parsel || ""))}" class="btn btn-primary btn-sm">Haritada Gör</a>
+                  <a href="${esc(safeUrl(p.sahibinden_url))}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Mağaza ↗</a>
                 </div>
               </article>
             `).join("")
@@ -193,6 +206,7 @@
     [fQ, fIlce, fTip, fDurum].forEach((el) => el.addEventListener("input", loadPortfoy));
     loadPortfoy();
 
+    // Import JSON/CSV
     const importText = document.getElementById("import-text");
     const importFile = document.getElementById("import-file");
     const importStatus = document.getElementById("import-status");
@@ -204,18 +218,40 @@
 
     document.getElementById("btn-import").addEventListener("click", async () => {
       const raw = importText.value.trim();
-      if (!raw) { importStatus.textContent = "JSON veya CSV yapıştırın."; return; }
+      if (!raw) {
+        importStatus.style.color = "var(--risk)";
+        importStatus.textContent = "JSON veya CSV yapıştırın.";
+        return;
+      }
       const isJson = raw.startsWith("[") || raw.startsWith("{");
-      const res = await fetch("/api/portfoy/import", {
-        method: "POST",
-        headers: { "Content-Type": isJson ? "application/json" : "text/csv" },
-        body: raw
-      });
-      const data = await res.json();
-      importStatus.textContent = `${data.imported || 0} ilan SQLite veritabanına eklendi!`;
-      loadPortfoy();
+      try {
+        const res = await fetch("/api/portfoy/import", {
+          method: "POST",
+          headers: { "Content-Type": isJson ? "application/json" : "text/csv; charset=utf-8" },
+          body: raw
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          importStatus.style.color = "var(--risk)";
+          importStatus.textContent = `Hata (${res.status}): ${data.error || "İçe aktarma başarısız."}`;
+          return;
+        }
+        if ((data.imported || 0) === 0) {
+          importStatus.style.color = "var(--warn)";
+          importStatus.textContent = `0 ilan eklendi. ${(data.errors || []).join(" ")}`;
+        } else {
+          importStatus.style.color = "var(--ok)";
+          importStatus.textContent = `${data.imported} ilan SQLite veritabanına eklendi!`;
+        }
+        loadPortfoy();
+        runCrm();
+      } catch {
+        importStatus.style.color = "var(--risk)";
+        importStatus.textContent = "Sunucuya bağlanılamadı.";
+      }
     });
 
+    // CRM Matching
     const crmForm = document.getElementById("crm-form");
     const crmResults = document.getElementById("crm-results");
 
@@ -231,11 +267,11 @@
       crmResults.innerHTML = (data.eslesmeler || []).slice(0, 4).map((m) => `
         <div class="province-card featured">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="color:var(--navy);">${m.baslik}</strong>
-            <span class="tag-ok">Uyum %${m.uyumSkoru}</span>
+            <strong style="color:var(--navy);">${esc(m.baslik)}</strong>
+            <span class="tag-ok">Uyum %${Number(m.uyumSkoru || 0)}</span>
           </div>
           <div style="font-size:13px;font-weight:700;color:var(--hot-yazi);">${formatTRY(m.fiyat)} · ${Number(m.m2).toLocaleString("tr-TR")} m²</div>
-          <div style="font-size:12px;color:var(--ink-2);">${(m.gerekce || []).join(" · ")}</div>
+          <div style="font-size:12px;color:var(--ink-2);">${(m.gerekce || []).map(esc).join(" · ")}</div>
         </div>
       `).join("") || `<p style="color:var(--ink-3);">Bu kriterlere uygun eşleşme bulunamadı.</p>`;
     }
