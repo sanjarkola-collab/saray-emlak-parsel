@@ -8,16 +8,28 @@ export const PARCELS = [
     parsel: "12",
     alanM2: 1420,
     nitelik: "Konut İmarlı Arsa",
+    parselTipi: "imarli",
     imarDurumu: "Ayrık Nizam 4 Kat (A-4)",
     taks: 0.35,
     kaks: 1.40,
+    hmax: 12.5,
+    dopOrani: 0.32,
+    kanun5403: false,
+    keosUrl: "https://keos.amasya.bel.tr/",
     yolCephesiM: 28,
+    rakimM: 412,
     egimYuzde: 4.2,
     fiyatM2: 18500,
     emsalBand: "16.800 - 20.400 TL/m²",
     depremRiski: "Orta (2. Derece)",
     fayMesafesiKm: 6.8,
     tasinmazDeger: 26270000,
+    poi: [
+      { ad: "Amasya Sabuncuoğlu Şerefeddin EAH", tur: "Hastane", mesafeM: 1450 },
+      { ad: "Atatürk İlkokulu", tur: "Okul", mesafeM: 420 },
+      { ad: "D-100 Çevre Yolu Bağlantısı", tur: "Ana Yol", mesafeM: 880 },
+      { ad: "Amasya Şehirlerarası Otogar", tur: "Ulaşım", mesafeM: 2100 }
+    ],
     center: [35.8331, 40.6539],
     polygon: [
       [35.8327, 40.6542],
@@ -26,7 +38,48 @@ export const PARCELS = [
       [35.8328, 40.6535],
       [35.8327, 40.6542]
     ],
-    ozet: "Amasya merkezde ana caddeye yakın, 4 kat konut imarlı köşe parsel."
+    ozet: "Amasya Merkez Hacı İlyas'ta ana caddeye yakın, 4 kat konut imarlı köşe parsel."
+  },
+  {
+    id: "amasya-merkez-208-5",
+    il: "Amasya",
+    ilce: "Merkez",
+    mahalle: "Dere",
+    ada: "208",
+    parsel: "5",
+    alanM2: 960,
+    nitelik: "Konut + Ticari Arsa",
+    parselTipi: "imarli",
+    imarDurumu: "Bitişik Nizam 4 Kat (TİCK)",
+    taks: 0.40,
+    kaks: 1.60,
+    hmax: 13.5,
+    dopOrani: 0.28,
+    kanun5403: false,
+    keosUrl: "https://keos.amasya.bel.tr/",
+    yolCephesiM: 22,
+    rakimM: 405,
+    egimYuzde: 3.1,
+    fiyatM2: 20400,
+    emsalBand: "18.500 - 22.800 TL/m²",
+    depremRiski: "Orta (2. Derece)",
+    fayMesafesiKm: 6.4,
+    tasinmazDeger: 19584000,
+    poi: [
+      { ad: "Yeşilırmak Sahil Yolu", tur: "Ana Yol", mesafeM: 280 },
+      { ad: "Amasya Lisesi", tur: "Okul", mesafeM: 610 },
+      { ad: "Merkez Sağlık Ocağı", tur: "Hastane", mesafeM: 540 },
+      { ad: "TCDD Amasya Garı", tur: "Ulaşım", mesafeM: 1200 }
+    ],
+    center: [35.8264, 40.6512],
+    polygon: [
+      [35.8260, 40.6515],
+      [35.8268, 40.6515],
+      [35.8269, 40.6509],
+      [35.8261, 40.6509],
+      [35.8260, 40.6515]
+    ],
+    ozet: "Dere Mahallesi'nde Yeşilırmak aksına yürüyüş mesafesinde yüksek talep gören TİCK parsel."
   },
   {
     id: "amasya-merzifon-310-7",
@@ -37,16 +90,28 @@ export const PARCELS = [
     parsel: "7",
     alanM2: 2650,
     nitelik: "Ticari + Konut Arsası",
+    parselTipi: "imarli",
     imarDurumu: "Bitişik Nizam 5 Kat (TİCK)",
     taks: 0.45,
     kaks: 2.10,
+    hmax: 16.5,
+    dopOrani: 0.35,
+    kanun5403: false,
+    keosUrl: "https://keos.merzifon.bel.tr/",
     yolCephesiM: 42,
+    rakimM: 745,
     egimYuzde: 1.8,
     fiyatM2: 14200,
     emsalBand: "12.900 - 15.800 TL/m²",
     depremRiski: "Orta-Yüksek",
     fayMesafesiKm: 4.1,
     tasinmazDeger: 37630000,
+    poi: [
+      { ad: "Merzifon Devlet Hastanesi", tur: "Hastane", mesafeM: 1120 },
+      { ad: "Merzifon Havalimanı", tur: "Ulaşım", mesafeM: 6400 },
+      { ad: "Bahçelievler Ortaokulu", tur: "Okul", mesafeM: 380 },
+      { ad: "E-80 Uluslararası Karayolu", tur: "Ana Yol", mesafeM: 950 }
+    ],
     center: [35.4612, 40.8732],
     polygon: [
       [35.4607, 40.8736],
@@ -55,7 +120,7 @@ export const PARCELS = [
       [35.4608, 40.8729],
       [35.4607, 40.8736]
     ],
-    ozet: "Merzifon gelişim aksında yüksek KAKS değerine sahip ticari-konut parseli."
+    ozet: "Merzifon Bahçelievler gelişim aksında yüksek KAKS değerine sahip ticari-konut parseli."
   },
   {
     id: "amasya-suluova-185-4",
@@ -66,16 +131,28 @@ export const PARCELS = [
     parsel: "4",
     alanM2: 5400,
     nitelik: "Tarım / Besi Yatırım Arazisi",
+    parselTipi: "tarla",
     imarDurumu: "Plansız Alan (Tarla - 5403 Sayılı Kanun)",
     taks: 0.05,
     kaks: 0.10,
+    hmax: 6.5,
+    dopOrani: 0,
+    kanun5403: true,
+    keosUrl: "https://www.suluova.bel.tr/",
     yolCephesiM: 65,
+    rakimM: 518,
     egimYuzde: 2.1,
     fiyatM2: 2450,
     emsalBand: "2.100 - 2.850 TL/m²",
     depremRiski: "Orta",
     fayMesafesiKm: 8.5,
     tasinmazDeger: 13230000,
+    poi: [
+      { ad: "Suluova Besi OSB", tur: "Ana Yol", mesafeM: 1850 },
+      { ad: "Suluova Devlet Hastanesi", tur: "Hastane", mesafeM: 2900 },
+      { ad: "Orta Mahalle İlkokulu", tur: "Okul", mesafeM: 940 },
+      { ad: "Samsun-Amasya D-030 Yolu", tur: "Ulaşım", mesafeM: 1100 }
+    ],
     center: [35.6478, 40.8315],
     polygon: [
       [35.6471, 40.8321],
@@ -84,7 +161,171 @@ export const PARCELS = [
       [35.6472, 40.8311],
       [35.6471, 40.8321]
     ],
-    ozet: "Kadastral yola 65 m cepheli, sulama kanalına yakın düz tarım parseli."
+    ozet: "Kadastral yola 65 m cepheli, sulama kanalına yakın düz tarım parseli (5403 kapsamı)."
+  },
+  {
+    id: "amasya-tasova-112-8",
+    il: "Amasya",
+    ilce: "Taşova",
+    mahalle: "Yemişen",
+    ada: "112",
+    parsel: "8",
+    alanM2: 3250,
+    nitelik: "Bağ-Bahçe & Konut Gelişim Arsası",
+    parselTipi: "bag-bahce",
+    imarDurumu: "Ayrık Nizam 3 Kat (A-3)",
+    taks: 0.30,
+    kaks: 0.90,
+    hmax: 9.5,
+    dopOrani: 0.30,
+    kanun5403: false,
+    keosUrl: "https://www.tasova.bel.tr/",
+    yolCephesiM: 38,
+    rakimM: 235,
+    egimYuzde: 3.4,
+    fiyatM2: 6800,
+    emsalBand: "5.900 - 7.800 TL/m²",
+    depremRiski: "Yüksek (1. Derece KAFZ)",
+    fayMesafesiKm: 2.4,
+    tasinmazDeger: 22100000,
+    poi: [
+      { ad: "Taşova Devlet Hastanesi", tur: "Hastane", mesafeM: 1350 },
+      { ad: "Taşova Anadolu Lisesi", tur: "Okul", mesafeM: 760 },
+      { ad: "D-100 Karayolu", tur: "Ana Yol", mesafeM: 640 },
+      { ad: "Taşova Otogarı", tur: "Ulaşım", mesafeM: 1180 }
+    ],
+    center: [36.3224, 40.7592],
+    polygon: [
+      [36.3218, 40.7596],
+      [36.3230, 40.7596],
+      [36.3231, 40.7588],
+      [36.3219, 40.7588],
+      [36.3218, 40.7596]
+    ],
+    ozet: "Yeşilırmak vadisinde düz topoğrafyalı, 3 kat konut imarlı gelişim parseli."
+  },
+  {
+    id: "amasya-gumushacikoy-144-3",
+    il: "Amasya",
+    ilce: "Gümüşhacıköy",
+    mahalle: "Artıkabat",
+    ada: "144",
+    parsel: "3",
+    alanM2: 1180,
+    nitelik: "Konut İmarlı Arsa",
+    parselTipi: "imarli",
+    imarDurumu: "Ayrık Nizam 3 Kat (A-3)",
+    taks: 0.30,
+    kaks: 1.00,
+    hmax: 9.5,
+    dopOrani: 0.25,
+    kanun5403: false,
+    keosUrl: "https://www.gumushacikoy.bel.tr/",
+    yolCephesiM: 24,
+    rakimM: 785,
+    egimYuzde: 2.6,
+    fiyatM2: 6400,
+    emsalBand: "5.400 - 7.300 TL/m²",
+    depremRiski: "Orta (2. Derece)",
+    fayMesafesiKm: 9.2,
+    tasinmazDeger: 7552000,
+    poi: [
+      { ad: "Gümüşhacıköy Devlet Hastanesi", tur: "Hastane", mesafeM: 980 },
+      { ad: "Artıkabat İlkokulu", tur: "Okul", mesafeM: 350 },
+      { ad: "Merzifon-Osmancık Yolu", tur: "Ana Yol", mesafeM: 720 },
+      { ad: "İlçe Terminali", tur: "Ulaşım", mesafeM: 840 }
+    ],
+    center: [35.2145, 40.8726],
+    polygon: [
+      [35.2141, 40.8729],
+      [35.2149, 40.8729],
+      [35.2150, 40.8723],
+      [35.2142, 40.8723],
+      [35.2141, 40.8729]
+    ],
+    ozet: "Gümüşhacıköy Artıkabat'ta altyapısı hazır, 3 kat imarlı köşe konut parseli."
+  },
+  {
+    id: "amasya-goynucek-102-19",
+    il: "Amasya",
+    ilce: "Göynücek",
+    mahalle: "Cumhuriyet",
+    ada: "102",
+    parsel: "19",
+    alanM2: 8600,
+    nitelik: "Sulu Tarım Arazisi (Tarla)",
+    parselTipi: "tarla",
+    imarDurumu: "Plansız Alan (5403 Tarım Arazisi)",
+    taks: 0.05,
+    kaks: 0.10,
+    hmax: 6.5,
+    dopOrani: 0,
+    kanun5403: true,
+    keosUrl: "https://www.goynucek.bel.tr/",
+    yolCephesiM: 78,
+    rakimM: 492,
+    egimYuzde: 1.5,
+    fiyatM2: 1180,
+    emsalBand: "950 - 1.450 TL/m²",
+    depremRiski: "Orta (2. Derece)",
+    fayMesafesiKm: 11.4,
+    tasinmazDeger: 10148000,
+    poi: [
+      { ad: "Göynücek İlçe Devlet Hastanesi", tur: "Hastane", mesafeM: 2200 },
+      { ad: "Cumhuriyet Ortaokulu", tur: "Okul", mesafeM: 1650 },
+      { ad: "Amasya-Göynücek Yolu", tur: "Ana Yol", mesafeM: 420 },
+      { ad: "İlçe Merkezi", tur: "Ulaşım", mesafeM: 1900 }
+    ],
+    center: [35.5248, 40.3982],
+    polygon: [
+      [35.5240, 40.3988],
+      [35.5256, 40.3987],
+      [35.5257, 40.3976],
+      [35.5241, 40.3977],
+      [35.5240, 40.3988]
+    ],
+    ozet: "Göynücek'te 78 m yola cepheli, toplulaştırması tamamlanmış verimli tarla."
+  },
+  {
+    id: "amasya-hamamozu-109-6",
+    il: "Amasya",
+    ilce: "Hamamözü",
+    mahalle: "Arkutbey",
+    ada: "109",
+    parsel: "6",
+    alanM2: 1650,
+    nitelik: "Termal Turizm & Villa Arsası",
+    parselTipi: "imarli",
+    imarDurumu: "Ayrık Nizam 2 Kat (Termal Turizm)",
+    taks: 0.25,
+    kaks: 0.60,
+    hmax: 7.5,
+    dopOrani: 0.22,
+    kanun5403: false,
+    keosUrl: "https://www.hamamozu.bel.tr/",
+    yolCephesiM: 31,
+    rakimM: 645,
+    egimYuzde: 4.8,
+    fiyatM2: 5100,
+    emsalBand: "4.200 - 6.100 TL/m²",
+    depremRiski: "Orta (Termal Kuşak)",
+    fayMesafesiKm: 5.6,
+    tasinmazDeger: 8415000,
+    poi: [
+      { ad: "Hamamözü Arkut Bey Kaplıcası", tur: "Ulaşım", mesafeM: 520 },
+      { ad: "Hamamözü Entegre Sağlık Merkezi", tur: "Hastane", mesafeM: 880 },
+      { ad: "Arkutbey İlkokulu", tur: "Okul", mesafeM: 640 },
+      { ad: "Gümüşhacıköy Bağlantı Yolu", tur: "Ana Yol", mesafeM: 390 }
+    ],
+    center: [35.0391, 40.7931],
+    polygon: [
+      [35.0386, 40.7935],
+      [35.0396, 40.7935],
+      [35.0397, 40.7927],
+      [35.0387, 40.7927],
+      [35.0386, 40.7935]
+    ],
+    ozet: "Arkut Bey termal bölgesine 520 m mesafede butik otel ve villa imarlı parsel."
   },
   {
     id: "istanbul-esenyurt-412-9",
@@ -95,16 +336,28 @@ export const PARCELS = [
     parsel: "9",
     alanM2: 3200,
     nitelik: "Ticari İmarlı Arsa",
+    parselTipi: "imarli",
     imarDurumu: "Emsal 2.00 - Hmax 30.50 m",
     taks: 0.40,
     kaks: 2.00,
+    hmax: 30.5,
+    dopOrani: 0.38,
+    kanun5403: false,
+    keosUrl: "https://eplan.gov.tr/",
     yolCephesiM: 48,
+    rakimM: 124,
     egimYuzde: 3.0,
     fiyatM2: 46500,
     emsalBand: "42.000 - 51.000 TL/m²",
     depremRiski: "Yüksek",
     fayMesafesiKm: 18.4,
     tasinmazDeger: 148800000,
+    poi: [
+      { ad: "E-5 Metrobüs Hattı", tur: "Ulaşım", mesafeM: 450 },
+      { ad: "Beylikdüzü Devlet Hastanesi", tur: "Hastane", mesafeM: 1650 },
+      { ad: "Gökevler Anadolu Lisesi", tur: "Okul", mesafeM: 520 },
+      { ad: "TEM Bağlantı Yolu", tur: "Ana Yol", mesafeM: 1400 }
+    ],
     center: [28.6415, 41.0195],
     polygon: [
       [28.6409, 41.0200],
@@ -124,16 +377,28 @@ export const PARCELS = [
     parsel: "15",
     alanM2: 1850,
     nitelik: "Villa İmarlı Konut Arsası",
+    parselTipi: "imarli",
     imarDurumu: "Ayrık Nizam E=0.80",
     taks: 0.25,
     kaks: 0.80,
+    hmax: 9.5,
+    dopOrani: 0.35,
+    kanun5403: false,
+    keosUrl: "https://eplan.gov.tr/",
     yolCephesiM: 34,
+    rakimM: 1020,
     egimYuzde: 5.5,
     fiyatM2: 31000,
     emsalBand: "28.500 - 34.000 TL/m²",
     depremRiski: "Düşük",
     fayMesafesiKm: 42.0,
     tasinmazDeger: 57350000,
+    poi: [
+      { ad: "Alacaatlı Bulvarı", tur: "Ana Yol", mesafeM: 310 },
+      { ad: "Özel Bilkent Koleji", tur: "Okul", mesafeM: 1400 },
+      { ad: "Ankara Şehir Hastanesi", tur: "Hastane", mesafeM: 6800 },
+      { ad: "Çayyolu Metro İstasyonu", tur: "Ulaşım", mesafeM: 3400 }
+    ],
     center: [32.6812, 39.8584],
     polygon: [
       [32.6807, 39.8588],
@@ -152,38 +417,95 @@ export const PARCELS = [
     ada: "510",
     parsel: "22",
     alanM2: 2100,
-    nitelik: "Konut İmarlı Arsa",
-    imarDurumu: "A-4 Emsal 1.20",
+    nitelik: "Konut + Ticari Arsa",
+    parselTipi: "imarli",
+    imarDurumu: "Emsal 1.20 - 4 Kat",
     taks: 0.30,
     kaks: 1.20,
-    yolCephesiM: 32,
-    egimYuzde: 2.4,
-    fiyatM2: 22400,
-    emsalBand: "20.000 - 24.900 TL/m²",
-    depremRiski: "Düşük-Orta",
-    fayMesafesiKm: 31.2,
-    tasinmazDeger: 47040000,
-    center: [30.7284, 36.9682],
-    polygon: [
-      [30.7279, 36.9686],
-      [30.7289, 36.9686],
-      [30.7290, 36.9678],
-      [30.7280, 36.9678],
-      [30.7279, 36.9686]
+    hmax: 12.5,
+    dopOrani: 0.36,
+    kanun5403: false,
+    keosUrl: "https://eplan.gov.tr/",
+    yolCephesiM: 38,
+    rakimM: 68,
+    egimYuzde: 1.4,
+    fiyatM2: 24800,
+    emsalBand: "22.500 - 27.200 TL/m²",
+    depremRiski: "Orta",
+    fayMesafesiKm: 15.2,
+    tasinmazDeger: 52080000,
+    poi: [
+      { ad: "AntRay Varsak Tramvay Durağı", tur: "Ulaşım", mesafeM: 620 },
+      { ad: "Kepez Devlet Hastanesi", tur: "Hastane", mesafeM: 3200 },
+      { ad: "Varsak Anadolu Lisesi", tur: "Okul", mesafeM: 540 },
+      { ad: "Süleyman Demirel Bulvarı", tur: "Ana Yol", mesafeM: 410 }
     ],
-    ozet: "Varsak tramvay hattına yakın, yatırıma uygun konut imarlı arsa."
+    center: [30.7185, 36.9612],
+    polygon: [
+      [30.7180, 36.9616],
+      [30.7191, 36.9616],
+      [30.7192, 36.9608],
+      [30.7181, 36.9608],
+      [30.7180, 36.9616]
+    ],
+    ozet: "Tramvay aksına yakın, yüksek prim potansiyelli Kepez Varsak parseli."
+  },
+  {
+    id: "samsun-atakum-892-11",
+    il: "Samsun",
+    ilce: "Atakum",
+    mahalle: "Mimarsinan",
+    ada: "892",
+    parsel: "11",
+    alanM2: 1580,
+    nitelik: "Konut İmarlı Arsa",
+    parselTipi: "imarli",
+    imarDurumu: "Ayrık Nizam 5 Kat (A-5)",
+    taks: 0.35,
+    kaks: 1.75,
+    hmax: 15.5,
+    dopOrani: 0.34,
+    kanun5403: false,
+    keosUrl: "https://eplan.gov.tr/",
+    yolCephesiM: 30,
+    rakimM: 34,
+    egimYuzde: 2.8,
+    fiyatM2: 22400,
+    emsalBand: "20.200 - 25.000 TL/m²",
+    depremRiski: "Orta",
+    fayMesafesiKm: 24.5,
+    tasinmazDeger: 35392000,
+    poi: [
+      { ad: "Atakum Tramvay Hattı", tur: "Ulaşım", mesafeM: 390 },
+      { ad: "OMÜ Tıp Fakültesi Hastanesi", tur: "Hastane", mesafeM: 4100 },
+      { ad: "Mimarsinan İlkokulu", tur: "Okul", mesafeM: 480 },
+      { ad: "Atatürk Bulvarı", tur: "Ana Yol", mesafeM: 340 }
+    ],
+    center: [36.2654, 41.3318],
+    polygon: [
+      [36.2649, 41.3322],
+      [36.2659, 41.3322],
+      [36.2660, 41.3314],
+      [36.2650, 41.3314],
+      [36.2649, 41.3322]
+    ],
+    ozet: "Karadeniz sahil ve tramvay aksına 390 m mesafede 5 kat imarlı köşe parsel."
   }
 ];
 
 export function formatTRY(num) {
-  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(num);
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    maximumFractionDigits: 0
+  }).format(Number(num || 0));
 }
 
 export function searchParcels(query) {
   const q = (query || "").trim().toLowerCase();
   if (!q) return PARCELS;
   return PARCELS.filter((p) => {
-    const hay = `${p.il} ${p.ilce} ${p.mahalle} ${p.ada}/${p.parsel} ${p.ada} ${p.parsel} ${p.nitelik}`.toLowerCase();
-    return hay.includes(q);
+    const haystack = `${p.il} ${p.ilce} ${p.mahalle} ${p.ada}/${p.parsel} ${p.ada} ${p.parsel} ${p.nitelik} ${p.imarDurumu}`.toLowerCase();
+    return haystack.includes(q);
   });
 }
