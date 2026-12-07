@@ -168,6 +168,7 @@
       drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
     }
 
+    // Tabs
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -177,6 +178,7 @@
       });
     });
 
+    // Populate selectors
     const parcelSelects = ["copy-parcel", "vis-parcel", "chk-ref"].map((id) => document.getElementById(id));
     PARCELS.forEach((p) => {
       parcelSelects.forEach((sel) => {
@@ -197,6 +199,7 @@
       });
     });
 
+    // TAB 1: Copy generator
     function generateCopy() {
       const p = PARCELS.find((x) => x.id === document.getElementById("copy-parcel").value) || PARCELS[0];
       const b = COMPANY.brokers.find((x) => x.id === document.getElementById("copy-broker").value) || COMPANY.brokers[0];
@@ -269,6 +272,7 @@
       st.textContent = "✓ Yerel şablon ile metin güncellendi.";
     });
 
+    // TAB 2: Canvas visual generator
     const canvas = document.getElementById("vis-canvas");
     const ctx = canvas.getContext("2d");
 
@@ -288,6 +292,7 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
+      // Top brand bar
       ctx.fillStyle = "#F08A3C";
       ctx.fillRect(28, 28, 180, 34);
       ctx.fillStyle = "#FFFFFF";
@@ -298,6 +303,7 @@
       ctx.font = "bold 13px sans-serif";
       ctx.fillText(`Yetki Belge No: ${COMPANY.yetkiBelgeNo}`, w - 195, 50);
 
+      // Headline
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 24px sans-serif";
       ctx.fillText(head.slice(0, 32), 28, 102);
@@ -305,6 +311,7 @@
       ctx.font = "bold 18px sans-serif";
       ctx.fillText(`${p.il} / ${p.ilce} · ${p.mahalle} (${p.ada}/${p.parsel})`, 28, 132);
 
+      // Parcel polygon graphic
       const cy = h * 0.45;
       ctx.save();
       ctx.translate(w / 2, cy);
@@ -321,6 +328,7 @@
       ctx.stroke();
       ctx.restore();
 
+      // KPIs & Footer card
       ctx.fillStyle = "rgba(255,255,255,0.96)";
       ctx.fillRect(24, h - 156, w - 48, 132);
       ctx.fillStyle = "#14305A";
@@ -349,6 +357,7 @@
       a.click();
     });
 
+    // TAB 3: Price checker
     function runCheck() {
       const ref = PARCELS.find((x) => x.id === document.getElementById("chk-ref").value) || PARCELS[0];
       const price = Number(document.getElementById("chk-price").value) || 0;

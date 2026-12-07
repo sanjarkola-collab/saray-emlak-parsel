@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/gemini-server.mjs",
-    "dev": "node server/gemini-server.mjs"
+    "dev": "node server/gemini-server.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "keywords": ["proptech", "tkgm", "parsel", "imar", "gemini", "maplibre", "saray-emlak"],
   "license": "MIT"

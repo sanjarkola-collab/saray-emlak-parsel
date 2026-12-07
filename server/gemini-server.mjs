@@ -11,7 +11,7 @@ import {
   getParcelById,
   listAllParcels
 } from "./modules/db.mjs";
-import { enrichParcelCBS } from "./modules/kadastro-cbs.mjs";
+import { enrichParcelCBS, computeTerrainAnalytics } from "./modules/kadastro-cbs.mjs";
 import { hesaplaImarVeMevzuat } from "./modules/imar-mimari.mjs";
 import { analizIqrEmsal, getEvdsMakroGostergeler, listIhaleler } from "./modules/piyasa-ihale.mjs";
 import { eslestirMusteriPortfoy, olusturEkspertizKarnesi, ekspertizToCsv } from "./modules/crm-belge.mjs";
@@ -22,7 +22,11 @@ import {
   fetchTkgmMahalleler,
   fetchTkgmParselByCoord,
   fetchTkgmParselByAdaParsel,
-  geocodeTurkey
+  geocodeTurkey,
+  buildTkgmCoordUrl,
+  buildTkgmAdaParselUrl,
+  issueTkgmCihazBilet,
+  consumeTkgmCihazBilet
 } from "./modules/tkgm-live.mjs";
 import {
   getVectorTile,
@@ -32,7 +36,26 @@ import {
   upsertPostgisParcel
 } from "./modules/postgis-mvt.mjs";
 import { enrichWithKeosImar } from "./modules/keos-live.mjs";
+import { runLiveWebToolsBundle } from "./modules/live-web-tools.mjs";
+import { runMultiAgentRapor, runContextualPxAssistant } from "./modules/multi-agent-rapor.mjs";
+import {
+  getMeydipLayers,
+  searchOsb,
+  getCevreRiskOverlays,
+  getIhalelerGeoJson,
+  matchIhalelerForParcel
+} from "./modules/meydip-data.mjs";
+import {
+  buildParselRapor,
+  buildParselProfil,
+  getDepremRisk,
+  getCevrePoi,
+  getIklimData,
+  getGesPotential,
+  getPiyasaBand
+} from "./modules/parsel-enrichment.mjs";
 import { AMASYA_ILCELER, TURKIYE_ILLER, TURKIYE_OZET } from "../js/data/turkiye-81.js";
+import { parseParcelQuery, placeKey, fold } from "../js/lib/search-parse.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -106,10 +129,285 @@ function readBody(req) {
   });
 }
 
+function matchLocalParcelsByParsed(parsed) {
+  const all = listAllParcels({});
+  if (parsed.kind === "parcel" && parsed.parcel) {
+    const { ada, parsel, place } = parsed.parcel;
+    const placeWords = placeKey(place || "").split(" ").filter(Boolean);
+    return all.filter((p) => {
+      if (ada && Number(p.ada) !== Number(ada)) return false;
+      if (parsel && Number(p.parsel) !== Number(parsel)) return false;
+      if (placeWords.length > 0) {
+        const hay = placeKey(`${p.il} ${p.ilce} ${p.mahalle}`);
+        return placeWords.every((w) => hay.includes(w));
+      }
+      return true;
+    });
+  }
+  if (parsed.kind === "text" && parsed.key) {
+    const words = parsed.key.split(" ").filter(Boolean);
+    return all.filter((p) => {
+      const hay = placeKey(`${p.il} ${p.ilce} ${p.mahalle} ${p.ada} ${p.parsel} ${p.nitelik}`);
+      return words.every((w) => hay.includes(w));
+    });
+  }
+  return [];
+}
+
+async function resolveSmartParcelSearch(q) {
+  const parsed = parseParcelQuery(q);
+  if (parsed.kind === "empty") {
+    return { ok: true, query: q, parsed, parcels: [], geocode: [], source: "empty" };
+  }
+
+  if (parsed.kind === "coord" && parsed.coord) {
+    const { lat, lng } = parsed.coord;
+    let parcels = [];
+    let source = "local";
+    try {
+      const live = await fetchTkgmParselByCoord(lat, lng);
+      if (live) {
+        const enriched = await enrichWithKeosImar(live);
+        upsertPostgisParcel(enriched).catch(() => {});
+        parcels = [enriched];
+        source = "tkgm-live";
+      }
+    } catch {
+      // Fall back to PostGIS/local nearest below
+    }
+    if (!parcels.length) {
+      const pgHits = await queryPostgisPoint(lat, lng);
+      if (pgHits.length) {
+        parcels = pgHits;
+        source = "postgis";
+      }
+    }
+    if (!parcels.length) {
+      const all = listAllParcels({});
+      const nearby = all
+        .map((p) => ({
+          p,
+          d: Math.hypot((p.center[0] - lng) * 85, (p.center[1] - lat) * 111)
+        }))
+        .filter((x) => x.d <= 8)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 3)
+        .map((x) => x.p);
+      parcels = nearby;
+    }
+    return {
+      ok: true,
+      query: q,
+      parsed,
+      center: [lng, lat],
+      parcels,
+      geocode: [],
+      source
+    };
+  }
+
+  if (parsed.kind === "parcel" && parsed.parcel) {
+    if (parsed.parcel.mahalleId) {
+      try {
+        const live = await fetchTkgmParselByAdaParsel(
+          parsed.parcel.mahalleId,
+          parsed.parcel.ada,
+          parsed.parcel.parsel
+        );
+        if (live) {
+          const enriched = await enrichWithKeosImar(live);
+          upsertPostgisParcel(enriched).catch(() => {});
+          return { ok: true, query: q, parsed, parcels: [enriched], geocode: [], source: "tkgm-live" };
+        }
+      } catch {
+        // Continue to local fallback
+      }
+    }
+
+    const localHits = matchLocalParcelsByParsed(parsed);
+    if (localHits.length) {
+      return { ok: true, query: q, parsed, parcels: localHits, geocode: [], source: "local-sqlite" };
+    }
+
+    const placeQuery = parsed.parcel.place || q;
+    let geocode = [];
+    try {
+      geocode = await geocodeTurkey(placeQuery);
+    } catch {
+      geocode = [];
+    }
+    return { ok: true, query: q, parsed, parcels: [], geocode, source: "geocode-fallback" };
+  }
+
+  const localTextHits = matchLocalParcelsByParsed(parsed);
+  let geocode = [];
+  if (!localTextHits.length && parsed.text) {
+    try {
+      geocode = await geocodeTurkey(parsed.text);
+    } catch {
+      geocode = [];
+    }
+  }
+  return {
+    ok: true,
+    query: q,
+    parsed,
+    parcels: localTextHits,
+    geocode,
+    source: localTextHits.length ? "local-sqlite" : "geocode"
+  };
+}
+
+async function buildAutocompleteItems(q, nearStr = "") {
+  const parsed = parseParcelQuery(q);
+  const items = [];
+
+  if (parsed.kind === "coord" && parsed.coord) {
+    items.push({
+      type: "coord",
+      name: `Koordinat: ${parsed.coord.lat.toFixed(5)}, ${parsed.coord.lng.toFixed(5)}`,
+      sub: "Konumda TKGM parsel sorgula",
+      lat: parsed.coord.lat,
+      lon: parsed.coord.lng
+    });
+    return items;
+  }
+
+  if (parsed.kind === "parcel" && parsed.parcel) {
+    const localHits = matchLocalParcelsByParsed(parsed);
+    for (const p of localHits.slice(0, 6)) {
+      items.push({
+        type: "parsel",
+        name: `${p.il} / ${p.ilce} ${p.mahalle} · ${p.ada}/${p.parsel}`,
+        sub: `${p.alanM2} m² · ${p.nitelik}`,
+        lat: p.center[1],
+        lon: p.center[0],
+        ada: p.ada,
+        parsel: p.parsel,
+        parcelId: p.id
+      });
+    }
+  }
+
+  const key = parsed.key || placeKey(q);
+  const keyWords = key.split(" ").filter(Boolean);
+
+  if (keyWords.length) {
+    // Match Amasya districts & neighborhoods
+    for (const d of AMASYA_ILCELER) {
+      const distHay = placeKey(`Amasya ${d.ad}`);
+      if (keyWords.every((w) => distHay.includes(w))) {
+        items.push({
+          type: "ilce",
+          name: `Amasya / ${d.ad}`,
+          sub: `${d.mahalleler.length} örnek mahalle · ${d.medyanM2}`,
+          lat: d.center[1],
+          lon: d.center[0]
+        });
+      }
+      for (const m of d.mahalleler) {
+        const mHay = placeKey(`Amasya ${d.ad} ${m}`);
+        if (keyWords.every((w) => mHay.includes(w))) {
+          items.push({
+            type: "mahalle",
+            name: `${m} Mah., ${d.ad} / Amasya`,
+            sub: d.imarOzeti,
+            lat: d.center[1],
+            lon: d.center[0]
+          });
+        }
+      }
+    }
+
+    // Match 81 provinces
+    for (const il of TURKIYE_ILLER) {
+      const ilHay = placeKey(`${il.ad} ${il.bolge}`);
+      if (keyWords.every((w) => ilHay.includes(w))) {
+        items.push({
+          type: "il",
+          name: il.ad,
+          sub: `${il.bolge} · ${il.ilceSayisi} ilçe · ${il.medyanM2}`,
+          lat: il.center[1],
+          lon: il.center[0]
+        });
+      }
+    }
+
+    // Match local parcels
+    for (const p of listAllParcels({})) {
+      if (items.some((x) => x.parcelId === p.id)) continue;
+      const pHay = placeKey(`${p.il} ${p.ilce} ${p.mahalle} ${p.ada} ${p.parsel}`);
+      if (keyWords.every((w) => pHay.includes(w))) {
+        items.push({
+          type: "parsel",
+          name: `${p.il} / ${p.ilce} ${p.mahalle} · ${p.ada}/${p.parsel}`,
+          sub: `${p.alanM2} m² · ${p.nitelik}`,
+          lat: p.center[1],
+          lon: p.center[0],
+          ada: p.ada,
+          parsel: p.parsel,
+          parcelId: p.id
+        });
+      }
+    }
+
+    // Match OSB
+    const osbHits = searchOsb({ q: fold(q) });
+    for (const o of osbHits.items.slice(0, 4)) {
+      items.push({
+        type: "osb",
+        name: o.adi,
+        sub: `${o.il} / ${o.ilce} · ${o.bosSanayiParsel} boş parsel`,
+        lat: o.center[1],
+        lon: o.center[0]
+      });
+    }
+  }
+
+  if (items.length < 3 && q.trim().length >= 3) {
+    try {
+      const geo = await geocodeTurkey(q.trim());
+      for (const g of geo.slice(0, 4)) {
+        items.push({
+          type: "yer",
+          name: g.label.split(",").slice(0, 2).join(","),
+          sub: g.label,
+          lat: g.lat,
+          lon: g.lon
+        });
+      }
+    } catch {
+      // Ignore Nominatim offline errors in autocomplete
+    }
+  }
+
+  // Optional near sort
+  const nearParts = String(nearStr || "").split(",").map(Number);
+  if (nearParts.length === 2 && Number.isFinite(nearParts[0]) && Number.isFinite(nearParts[1])) {
+    const [nLng, nLat] = nearParts;
+    items.sort((a, b) => {
+      if (a.type === "parsel" && b.type !== "parsel") return -1;
+      if (b.type === "parsel" && a.type !== "parsel") return 1;
+      const da = Math.hypot((a.lon - nLng) * 85, (a.lat - nLat) * 111);
+      const db = Math.hypot((b.lon - nLng) * 85, (b.lat - nLat) * 111);
+      return da - db;
+    });
+  }
+
+  return items.slice(0, 12);
+}
+
 const server = http.createServer(async (req, res) => {
-  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
-  const urlPath = reqUrl.pathname;
-  const qp = reqUrl.searchParams;
+  let reqUrl;
+  let urlPath;
+  let qp;
+  try {
+    reqUrl = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
+    urlPath = reqUrl.pathname;
+    qp = reqUrl.searchParams;
+  } catch {
+    return sendJson(res, 400, { error: "Geçersiz istek URL'si" });
+  }
 
   try {
     // 1. AI Assistant (Multi-Provider Failover)
@@ -184,7 +482,44 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, ...result, toplamPortfoy: listPortfoy().length });
     }
 
-    // 5. Parcels List & Enriched Parcel Detail (CBS + 3194/5403 + IQR)
+    // 5. Smart Search, Autocomplete, Enrichment & Parcel Detail (MUST precede /api/parsel/:id)
+    if (req.method === "GET" && urlPath === "/api/parsel/ara") {
+      const q = (qp.get("q") || "").trim();
+      const result = await resolveSmartParcelSearch(q);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "GET" && urlPath === "/api/ara") {
+      const q = (qp.get("q") || "").trim();
+      const near = qp.get("near") || "";
+      const items = q ? await buildAutocompleteItems(q, near) : [];
+      return sendJson(res, 200, { query: q, toplam: items.length, items });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/parsel/rapor") {
+      const raw = await readBody(req);
+      const body = parseJsonBody(raw);
+      const parcel = body.parcel || (body.parcelId ? getParcelById(body.parcelId) : null);
+      return sendJson(res, 200, buildParselRapor({
+        parcel,
+        geometry: body.geometry || null,
+        center: body.center || null
+      }));
+    }
+
+    if (req.method === "POST" && urlPath === "/api/parsel/profil") {
+      const raw = await readBody(req);
+      const body = parseJsonBody(raw);
+      const parcel = body.parcel || (body.parcelId ? getParcelById(body.parcelId) : null);
+      const result = await buildParselProfil({
+        parcel,
+        geometry: body.geometry || null,
+        center: body.center || null,
+        bolumler: body.bolumler
+      });
+      return sendJson(res, 200, result);
+    }
+
     if (req.method === "GET" && urlPath === "/api/parseller") {
       const items = listAllParcels({
         il: qp.get("il") || "",
@@ -345,6 +680,110 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { toplam: results.length, results });
     }
 
+    // 13b. ParselX Hybrid TKGM Aliases & Client-First ?cihaz=1 Flow
+    if (req.method === "GET" && urlPath === "/api/tkgm/il") {
+      const iller = await fetchTkgmIller();
+      return sendJson(res, 200, { toplam: iller.length, iller, items: iller });
+    }
+
+    if (req.method === "GET" && urlPath.startsWith("/api/tkgm/ilce/")) {
+      const ilId = decodeURIComponent(urlPath.replace("/api/tkgm/ilce/", "")).trim();
+      if (!ilId) return sendJson(res, 400, { error: "ilId zorunludur." });
+      const ilceler = await fetchTkgmIlceler(ilId);
+      return sendJson(res, 200, { ilId, toplam: ilceler.length, ilceler, items: ilceler });
+    }
+
+    if (req.method === "GET" && urlPath.startsWith("/api/tkgm/mahalle/")) {
+      const ilceId = decodeURIComponent(urlPath.replace("/api/tkgm/mahalle/", "")).trim();
+      if (!ilceId) return sendJson(res, 400, { error: "ilceId zorunludur." });
+      const mahalleler = await fetchTkgmMahalleler(ilceId);
+      return sendJson(res, 200, { ilceId, toplam: mahalleler.length, mahalleler, items: mahalleler });
+    }
+
+    if (urlPath.startsWith("/api/tkgm/nokta/")) {
+      const parts = urlPath.replace("/api/tkgm/nokta/", "").split("/").filter(Boolean);
+      const lat = Number(parts[0]);
+      const lng = Number(parts[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 34 || lat > 43 || lng < 25 || lng > 46) {
+        return sendJson(res, 400, { error: "Geçersiz Türkiye koordinatı (lat: 34..43, lng: 25..46)." });
+      }
+      if (req.method === "GET" && qp.get("cihaz") === "1") {
+        const ticket = issueTkgmCihazBilet({
+          url: buildTkgmCoordUrl(lat, lng),
+          kind: "coord",
+          params: { lat, lng }
+        });
+        return sendJson(res, 200, ticket);
+      }
+      if (req.method === "POST") {
+        const raw = await readBody(req);
+        const body = parseJsonBody(raw);
+        const consumed = await consumeTkgmCihazBilet(body);
+        if (consumed.ok) {
+          const enriched = await enrichWithKeosImar(consumed.parcel);
+          upsertPostgisParcel(enriched).catch(() => {});
+          return sendJson(res, 200, { ok: true, kaynak: "cihaz", ...enriched });
+        }
+        if (consumed.fallbackRequired) {
+          const fallbackParsel = await fetchTkgmParselByCoord(lat, lng);
+          if (!fallbackParsel) return sendJson(res, 404, { error: "Bu koordinatta kayıtlı parsel bulunamadı." });
+          const enriched = await enrichWithKeosImar(fallbackParsel);
+          upsertPostgisParcel(enriched).catch(() => {});
+          return sendJson(res, 200, { ok: true, kaynak: "sunucu-yedek", ...enriched });
+        }
+        return sendJson(res, consumed.statusCode || 400, { error: consumed.error });
+      }
+      if (req.method === "GET") {
+        const parsel = await fetchTkgmParselByCoord(lat, lng);
+        if (!parsel) return sendJson(res, 404, { error: "Bu koordinatta kayıtlı parsel bulunamadı." });
+        const enriched = await enrichWithKeosImar(parsel);
+        upsertPostgisParcel(enriched).catch(() => {});
+        return sendJson(res, 200, { ok: true, kaynak: "sunucu", ...enriched });
+      }
+    }
+
+    if (urlPath.startsWith("/api/tkgm/parsel/")) {
+      const parts = urlPath.replace("/api/tkgm/parsel/", "").split("/").filter(Boolean);
+      if (parts.length === 3) {
+        const mahalleId = decodeURIComponent(parts[0]).trim();
+        const ada = decodeURIComponent(parts[1]).trim();
+        const parselNo = decodeURIComponent(parts[2]).trim();
+        if (req.method === "GET" && qp.get("cihaz") === "1") {
+          const ticket = issueTkgmCihazBilet({
+            url: buildTkgmAdaParselUrl(mahalleId, ada, parselNo),
+            kind: "ada",
+            params: { mahalleId, ada, parsel: parselNo }
+          });
+          return sendJson(res, 200, ticket);
+        }
+        if (req.method === "POST") {
+          const raw = await readBody(req);
+          const body = parseJsonBody(raw);
+          const consumed = await consumeTkgmCihazBilet(body);
+          if (consumed.ok) {
+            const enriched = await enrichWithKeosImar(consumed.parcel);
+            upsertPostgisParcel(enriched).catch(() => {});
+            return sendJson(res, 200, { ok: true, kaynak: "cihaz", ...enriched });
+          }
+          if (consumed.fallbackRequired) {
+            const fallbackParsel = await fetchTkgmParselByAdaParsel(mahalleId, ada, parselNo);
+            if (!fallbackParsel) return sendJson(res, 404, { error: "Belirtilen ada/parsel TKGM kaydında bulunamadı." });
+            const enriched = await enrichWithKeosImar(fallbackParsel);
+            upsertPostgisParcel(enriched).catch(() => {});
+            return sendJson(res, 200, { ok: true, kaynak: "sunucu-yedek", ...enriched });
+          }
+          return sendJson(res, consumed.statusCode || 400, { error: consumed.error });
+        }
+        if (req.method === "GET") {
+          const parsel = await fetchTkgmParselByAdaParsel(mahalleId, ada, parselNo);
+          if (!parsel) return sendJson(res, 404, { error: "Belirtilen ada/parsel TKGM kaydında bulunamadı." });
+          const enriched = await enrichWithKeosImar(parsel);
+          upsertPostgisParcel(enriched).catch(() => {});
+          return sendJson(res, 200, { ok: true, kaynak: "sunucu", ...enriched });
+        }
+      }
+    }
+
     // 14. PostGIS MVT Vector Tiles (/api/tiles/:z/:x/:y[.pbf])
     if (req.method === "GET" && urlPath.startsWith("/api/tiles/")) {
       const parts = urlPath.replace("/api/tiles/", "").replace(/\.pbf$/i, "").split("/");
@@ -482,6 +921,135 @@ const server = http.createServer(async (req, res) => {
       });
       return sendJson(res, 200, { ...enriched, imarAnalizi: imar });
     }
+
+    // 17. ParselX Enrichment Endpoints (Deprem, Çevre POI, İklim, GES, Piyasa, Arazi Profil)
+    if (req.method === "GET" && urlPath === "/api/deprem") {
+      const lng = Number(qp.get("lng") ?? qp.get("lon") ?? 35.8331);
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      return sendJson(res, 200, await getDepremRisk({ lng, lat }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/cevre") {
+      const lng = Number(qp.get("lng") ?? qp.get("lon") ?? 35.8331);
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      return sendJson(res, 200, await getCevrePoi({ lng, lat }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/iklim") {
+      const lng = Number(qp.get("lng") ?? qp.get("lon") ?? 35.8331);
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      return sendJson(res, 200, await getIklimData({ lng, lat }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/ges") {
+      const lng = Number(qp.get("lng") ?? qp.get("lon") ?? 35.8331);
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      return sendJson(res, 200, await getGesPotential({ lng, lat }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/piyasa") {
+      const lng = Number(qp.get("lng") ?? qp.get("lon") ?? 35.8331);
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      return sendJson(res, 200, getPiyasaBand({
+        il: qp.get("il") || "Amasya",
+        ilce: qp.get("ilce") || "Merkez",
+        mahalle: qp.get("mahalle") || "",
+        tur: qp.get("tur") || "arsa",
+        lng,
+        lat
+      }));
+    }
+
+    if ((req.method === "GET" || req.method === "POST") && urlPath === "/api/arazi/profil") {
+      let body = {};
+      if (req.method === "POST") {
+        const raw = await readBody(req);
+        body = parseJsonBody(raw);
+      }
+      const parcel = body.parcel || (body.parcelId ? getParcelById(body.parcelId) : qp.get("parcelId") ? getParcelById(qp.get("parcelId")) : null);
+      const lng = Number(body.center?.[0] ?? qp.get("lng") ?? qp.get("lon") ?? parcel?.center?.[0] ?? 35.8331);
+      const lat = Number(body.center?.[1] ?? qp.get("lat") ?? parcel?.center?.[1] ?? 40.6539);
+      const geometry = body.geometry || (parcel?.polygon ? { type: "Polygon", coordinates: [parcel.polygon] } : null);
+      const terrain = await computeTerrainAnalytics({ center: [lng, lat], geometry });
+      return sendJson(res, 200, { ok: true, terrain });
+    }
+
+    // 18. MEYDİP, OSB, Çevre Risk Katmanları & İhale Harita/Eşleştirme
+    if (req.method === "GET" && urlPath === "/api/katmanlar/meydip") {
+      return sendJson(res, 200, getMeydipLayers());
+    }
+
+    if (req.method === "GET" && urlPath === "/api/osb") {
+      return sendJson(res, 200, searchOsb({
+        q: qp.get("q") || "",
+        bosOnly: qp.get("bosOnly") || "0"
+      }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/katmanlar/cevre") {
+      return sendJson(res, 200, getCevreRiskOverlays());
+    }
+
+    if (req.method === "GET" && urlPath === "/api/ihaleler/harita") {
+      return sendJson(res, 200, getIhalelerGeoJson({
+        il: qp.get("il") || "",
+        tur: qp.get("tur") || "",
+        q: qp.get("q") || ""
+      }));
+    }
+
+    if (req.method === "GET" && urlPath === "/api/ihaleler/eslesme") {
+      return sendJson(res, 200, matchIhalelerForParcel({
+        il: qp.get("il") || "",
+        ilce: qp.get("ilce") || "",
+        mahalle: qp.get("mahalle") || "",
+        ada: qp.get("ada") || "",
+        parsel: qp.get("parsel") || "",
+        lng: qp.has("lng") ? Number(qp.get("lng")) : qp.has("lon") ? Number(qp.get("lon")) : null,
+        lat: qp.has("lat") ? Number(qp.get("lat")) : null
+      }));
+    }
+
+    // 19. Canlı İnternet Sorgu Araçları (Open-Meteo, Nominatim, DuckDuckGo, TR Wikipedia)
+    if (req.method === "GET" && urlPath === "/api/web-tools/sorgula") {
+      const lat = Number(qp.get("lat") ?? 40.6539);
+      const lon = Number(qp.get("lon") ?? qp.get("lng") ?? 35.8331);
+      const bundle = await runLiveWebToolsBundle({
+        lat,
+        lon,
+        il: qp.get("il") || "Amasya",
+        ilce: qp.get("ilce") || "Merkez",
+        mahalle: qp.get("mahalle") || "",
+        q: qp.get("q") || ""
+      });
+      return sendJson(res, 200, bundle);
+    }
+
+    // 20. FreeLLM Çoklu Ajan Analiz Raporu & Bağlamsal Parsel Asistanı
+    if (req.method === "POST" && urlPath === "/api/analiz/coklu-ajan") {
+      const raw = await readBody(req);
+      const body = parseJsonBody(raw);
+      const parcel = body.parcel || (body.parcelId ? getParcelById(body.parcelId) : null);
+      const result = await runMultiAgentRapor({
+        parcel,
+        purposeMode: String(body.purposeMode || "Genel"),
+        allowRemote: body.allowRemote !== false
+      });
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && urlPath === "/api/px-asistan/sor") {
+      const raw = await readBody(req);
+      const body = parseJsonBody(raw);
+      const parcel = body.parcel || (body.parcelId ? getParcelById(body.parcelId) : null);
+      const result = await runContextualPxAssistant({
+        soru: body.soru || body.question || "",
+        parcel,
+        purposeMode: String(body.purposeMode || "Genel"),
+        provider: String(body.provider || "auto")
+      });
+      return sendJson(res, 200, result);
+    }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;
     return sendJson(res, code, { error: err.message || "Sunucu hatası" });
@@ -500,11 +1068,11 @@ const server = http.createServer(async (req, res) => {
   const safePath = path.normalize(mapped).replace(/^(\.\.[/\\])+/, "");
   const segments = safePath.split(/[/\\]+/).filter(Boolean);
   const blockedTopDirs = new Set(["server", "data", "node_modules"]);
-  const blockedFiles = new Set(["package.json", "package-lock.json", "README.md", "ANTIGRAVITY_GEMINI_PROMPT.txt"]);
+  const blockedFiles = new Set(["package.json", "package-lock.json", "readme.md", "antigravity_gemini_prompt.txt"]);
   if (
     segments.some((s) => s.startsWith(".")) ||
     (segments.length > 0 && blockedTopDirs.has(segments[0].toLowerCase())) ||
-    (segments.length === 1 && blockedFiles.has(segments[0]))
+    (segments.length === 1 && blockedFiles.has(segments[0].toLowerCase()))
   ) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Erişim engellendi");

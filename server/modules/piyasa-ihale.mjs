@@ -1,5 +1,6 @@
 // Piyasa, İhale & Makro Ekonomi Modülü (IQR Emsal, TPS-01..10 Tuzak Denetimi, İhaleler, TCMB/EVDS Göstergeleri)
 import { getDb } from "./db.mjs";
+import { fold } from "../../js/lib/search-parse.js";
 
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
@@ -15,6 +16,7 @@ export function analizIqrEmsal({ birimFiyatlar = [], alanM2 = 1000, parselTipi =
     return { hata: "En az bir geçerli emsal m² fiyatı girilmelidir." };
   }
   const q1 = percentile(valid, 0.25);
+  const median = percentile(valid, 0.5);
   const q3 = percentile(valid, 0.75);
   const iqr = q3 - q1;
   const lowerFence = Math.max(0, q1 - 1.5 * iqr);
@@ -27,6 +29,7 @@ export function analizIqrEmsal({ birimFiyatlar = [], alanM2 = 1000, parselTipi =
   const ustBand = Math.round(percentile(temiz.length ? temiz : valid, 0.75));
   const tahminiDeger = Math.round(temizMedyan * (Number(alanM2) || 0));
 
+  // TPS-01..10 İlan Tuzak Denetimi
   const tpsKurallar = [
     { kod: "TPS-01", baslik: "Birim m² Aşırı Sapma", durum: ilanFiyati > 0 && ilanFiyati / Math.max(1, alanM2) > ustBand * 1.25 ? "RİSK" : "TEMİZ", detay: "İlan m² fiyatının IQR üst bandını %25+ aşması kontrolü." },
     { kod: "TPS-02", baslik: "Hisseli Tapu / Şufa Riski", durum: "KONTROL", detay: "Tapuda tek malik mi, hisseli mi olduğu TKGM kaydından doğrulanmalı." },
@@ -71,12 +74,14 @@ export function getEvdsMakroGostergeler() {
 export function listIhaleler({ il = "", tur = "", q = "" } = {}) {
   const db = getDb();
   const rows = db.prepare("SELECT * FROM ihaleler ORDER BY CASE WHEN il = 'Amasya' THEN 0 ELSE 1 END, tarih ASC").all();
-  const cleanQ = q.trim().toLowerCase();
+  const cleanQ = fold(q);
+  const ilF = fold(il);
+  const turF = fold(tur);
   return rows.filter((r) => {
-    if (il && r.il.toLowerCase() !== il.toLowerCase()) return false;
-    if (tur && r.tur.toLowerCase() !== tur.toLowerCase()) return false;
+    if (ilF && fold(r.il) !== ilF) return false;
+    if (turF && fold(r.tur) !== turF) return false;
     if (cleanQ) {
-      const hay = `${r.il} ${r.ilce} ${r.mahalle} ${r.tur} ${r.kurum} ${r.nitelik} ${r.dosya_no}`.toLowerCase();
+      const hay = fold(`${r.il} ${r.ilce} ${r.mahalle} ${r.tur} ${r.kurum} ${r.nitelik} ${r.dosya_no}`);
       if (!hay.includes(cleanQ)) return false;
     }
     return true;

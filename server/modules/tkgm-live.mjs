@@ -1,11 +1,14 @@
 // Canlı TKGM MEGSİS v3.1 + Open-Meteo Rakım/Eğim + OSM Nominatim Geocode Adaptörü
+import { randomBytes } from "node:crypto";
 import { computePolygonAreaM2, haversineDistanceM } from "./kadastro-cbs.mjs";
 
 const TKGM_BASE = "https://cbsapi.tkgm.gov.tr/megsiswebapi.v3.1/api";
 const LIST_TTL_MS = 24 * 60 * 60 * 1000;
 const PARCEL_TTL_MS = 10 * 60 * 1000;
+const BILET_TTL_MS = 60 * 1000;
 
 const cache = new Map();
+const biletStore = new Map();
 
 function getCached(key, ttlMs) {
   const hit = cache.get(key);
@@ -113,7 +116,7 @@ export async function fetchLiveElevation(lat, lon) {
   const cached = getCached(key, PARCEL_TTL_MS);
   if (cached) return cached;
 
-  const d = 0.0004;
+  const d = 0.0004; // ~44 m
   const lats = [lat, lat + d, lat - d, lat, lat].map((v) => v.toFixed(5)).join(",");
   const lons = [lon, lon, lon, lon + d, lon - d].map((v) => v.toFixed(5)).join(",");
   try {
@@ -309,7 +312,7 @@ export async function geocodeTurkey(query) {
 
   const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=tr&limit=5&q=${encodeURIComponent(clean)}`;
   const { data } = await fetchJsonWithTimeout(url, 4500, {
-    "User-Agent": "SarayEmlakParsel/2.0 (info@sarayemlak.example)"
+    "User-Agent": "SarayEmlakParsel/2.0 (https://github.com/sanjarkola-collab/saray-emlak-parsel)"
   });
   const list = Array.isArray(data)
     ? data.map((item) => ({
@@ -320,4 +323,95 @@ export async function geocodeTurkey(query) {
       }))
     : [];
   return setCached(key, list);
+}
+
+export function buildTkgmCoordUrl(lat, lon) {
+  return `${TKGM_BASE}/parsel/${Number(lat).toFixed(6)}/${Number(lon).toFixed(6)}/`;
+}
+
+export function buildTkgmAdaParselUrl(mahalleId, ada, parsel) {
+  return `${TKGM_BASE}/parsel/${encodeURIComponent(String(mahalleId || "").trim())}/${encodeURIComponent(String(ada || "").trim())}/${encodeURIComponent(String(parsel || "").trim())}`;
+}
+
+export function issueTkgmCihazBilet({ url, kind = "coord", params = {} } = {}) {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl.startsWith("https://cbsapi.tkgm.gov.tr/")) {
+    throw new Error("Geçersiz TKGM hedef URL'si (allowlist dışı).");
+  }
+  const now = Date.now();
+  for (const [k, v] of biletStore.entries()) {
+    if (now - v.createdAt > BILET_TTL_MS || v.used) {
+      biletStore.delete(k);
+    }
+  }
+  const bilet = randomBytes(16).toString("hex");
+  biletStore.set(bilet, {
+    url: cleanUrl,
+    kind,
+    params,
+    createdAt: now,
+    used: false
+  });
+  return {
+    cihazaSor: {
+      url: cleanUrl,
+      bilet,
+      bekleme: 7000
+    }
+  };
+}
+
+export async function consumeTkgmCihazBilet({ bilet, durum = 200, metin = "" } = {}) {
+  const cleanBilet = String(bilet || "").trim();
+  const entry = biletStore.get(cleanBilet);
+  if (!cleanBilet || !entry || entry.used || Date.now() - entry.createdAt > BILET_TTL_MS) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "Geçersiz veya süresi dolmuş TKGM bilet belirteci."
+    };
+  }
+  entry.used = true;
+  biletStore.delete(cleanBilet);
+
+  const statusNum = Number(durum) || 0;
+  if (statusNum >= 400 || !metin) {
+    return {
+      ok: false,
+      fallbackRequired: true,
+      entry,
+      statusCode: 502,
+      error: `İstemci TKGM yanıtı başarısız (HTTP ${statusNum || 0}).`
+    };
+  }
+
+  let parsed = null;
+  try {
+    parsed = typeof metin === "string" ? JSON.parse(metin) : metin;
+  } catch {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "TKGM GeoJSON yükü ayrıştırılamadı."
+    };
+  }
+
+  const feature = parsed?.geometry ? parsed : Array.isArray(parsed?.features) ? parsed.features[0] : null;
+  if (!feature || !feature.geometry) {
+    return {
+      ok: false,
+      statusCode: 404,
+      error: "TKGM yanıtında geçerli parsel geometrisi bulunamadı."
+    };
+  }
+
+  const normalized = await normalizeTkgmFeature(feature);
+  if (!normalized) {
+    return {
+      ok: false,
+      statusCode: 422,
+      error: "TKGM parsel özellikleri normalize edilemedi."
+    };
+  }
+  return { ok: true, parcel: normalized, entry };
 }

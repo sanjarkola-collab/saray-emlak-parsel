@@ -102,6 +102,15 @@
     const outlierBadge = document.getElementById("iqr-outlier-badge");
     let parselTipi = "imarli";
 
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     PARCELS.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
@@ -137,11 +146,11 @@
         if (res.ok) result = await res.json();
       } catch {}
 
-      const medyan = result?.medyanM2 || Math.round(base * mult);
-      const toplam = result?.tahminiToplamDeger || Math.round(medyan * p.alanM2);
-      const alt = result?.iqrAltBandM2 || Math.round(medyan * 0.9);
-      const ust = result?.iqrUstBandM2 || Math.round(medyan * 1.1);
-      const harc = result?.tapuHarciTahmini || Math.round(toplam * 0.04);
+      const medyan = Number(result?.medyanM2) || Math.round(base * mult);
+      const toplam = Number(result?.tahminiToplamDeger) || Math.round(medyan * p.alanM2);
+      const alt = Number(result?.iqrAltBandM2) || Math.round(medyan * 0.9);
+      const ust = Number(result?.iqrUstBandM2) || Math.round(medyan * 1.1);
+      const harc = Number(result?.tapuHarciTahmini) || Math.round(toplam * 0.04);
 
       cards.innerHTML = `
         <div class="kpi-box"><strong>${formatTRY(toplam)}</strong><span>IQR Tahmini Toplam Değer</span></div>
@@ -157,21 +166,21 @@
         karadenizBolgesiArsaPrimYuzde: 38.6
       };
       evdsStrip.innerHTML = `
-        <div class="kpi-box"><strong>+%${evds.arsaEndeksiYillikYuzde}</strong><span>TCMB/EVDS Arsa Endeksi (Yıllık)</span></div>
-        <div class="kpi-box"><strong>+%${evds.kfeYillikDegisimYuzde}</strong><span>Konut Fiyat Endeksi (KFE)</span></div>
-        <div class="kpi-box"><strong>%${evds.konutKredisiAylikFaizYuzde}</strong><span>Aylık Konut Kredisi Faizi</span></div>
-        <div class="kpi-box"><strong>+%${evds.karadenizBolgesiArsaPrimYuzde}</strong><span>Karadeniz / Amasya Arsa Primi</span></div>
+        <div class="kpi-box"><strong>+%${Number(evds.arsaEndeksiYillikYuzde || 0)}</strong><span>TCMB/EVDS Arsa Endeksi (Yıllık)</span></div>
+        <div class="kpi-box"><strong>+%${Number(evds.kfeYillikDegisimYuzde || 0)}</strong><span>Konut Fiyat Endeksi (KFE)</span></div>
+        <div class="kpi-box"><strong>%${Number(evds.konutKredisiAylikFaizYuzde || 0)}</strong><span>Aylık Konut Kredisi Faizi</span></div>
+        <div class="kpi-box"><strong>+%${Number(evds.karadenizBolgesiArsaPrimYuzde || 0)}</strong><span>Karadeniz / Amasya Arsa Primi</span></div>
       `;
 
-      outlierBadge.textContent = `${result?.temizlenenAykiriSayisi ?? 1} Aykırı İlan Temizlendi (IQR)`;
+      outlierBadge.textContent = `${Number(result?.temizlenenAykiriSayisi ?? 1)} Aykırı İlan Temizlendi (IQR)`;
 
       const tps = result?.tpsDenetim || [];
       tpsBody.innerHTML = tps.map((r) => `
         <tr>
-          <td><strong>${r.kod}</strong></td>
-          <td>${r.baslik}</td>
-          <td><span class="${r.durum === "TEMİZ" ? "tag-ok" : r.durum === "RİSK" ? "tag-risk" : "tag-warn"}">${r.durum}</span></td>
-          <td>${r.detay}</td>
+          <td><strong>${esc(r.kod)}</strong></td>
+          <td>${esc(r.baslik)}</td>
+          <td><span class="${r.durum === "TEMİZ" ? "tag-ok" : r.durum === "RİSK" ? "tag-risk" : "tag-warn"}">${esc(r.durum)}</span></td>
+          <td>${esc(r.detay)}</td>
         </tr>
       `).join("");
     }

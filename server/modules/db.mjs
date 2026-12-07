@@ -3,12 +3,28 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { PARCELS } from "../../js/data/parcels.js";
+import { fold } from "../../js/lib/search-parse.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "../../data");
-export const DB_PATH = path.join(DATA_DIR, "saray_emlak.db");
+export const DB_PATH = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(DATA_DIR, "saray_emlak.db");
 
 let dbInstance = null;
+
+function syncSleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function isSqliteBusyError(err) {
+  if (!err) return false;
+  return (
+    err.errcode === 5 ||
+    err.code === "ERR_SQLITE_ERROR" && /database is locked|sqlite_busy/i.test(String(err.message || "")) ||
+    /database is locked|sqlite_busy/i.test(String(err.message || ""))
+  );
+}
 
 const SEED_PORTFOY = [
   {
@@ -263,147 +279,175 @@ const SEED_MUSTERILER = [
   { id: "M-004", ad_kod: "Aile Alıcısı E.Y.", ilce: "Merkez", tip: "Konut", butce_min: 3500000, butce_max: 6000000, min_m2: 120, notlar: "Savadiye / Hacı İlyas 3+1 sıfır daire." }
 ];
 
+function seedIfEmpty(db) {
+  db.exec("BEGIN IMMEDIATE;");
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS parcels (
+        id TEXT PRIMARY KEY,
+        il TEXT NOT NULL,
+        ilce TEXT NOT NULL,
+        mahalle TEXT NOT NULL,
+        ada TEXT NOT NULL,
+        parsel TEXT NOT NULL,
+        alan_m2 REAL NOT NULL,
+        nitelik TEXT,
+        imar_durumu TEXT,
+        taks REAL,
+        kaks REAL,
+        fiyat_m2 REAL,
+        tasinmaz_deger REAL,
+        payload_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS portfoy (
+        id TEXT PRIMARY KEY,
+        baslik TEXT NOT NULL,
+        il TEXT NOT NULL,
+        ilce TEXT NOT NULL,
+        mahalle TEXT,
+        tip TEXT NOT NULL,
+        durum TEXT NOT NULL,
+        fiyat REAL NOT NULL,
+        m2 REAL NOT NULL,
+        ada_parsel TEXT,
+        imar TEXT,
+        kaynak TEXT DEFAULT 'kurumsal-ornek',
+        sahibinden_url TEXT,
+        ozet TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS ihaleler (
+        id TEXT PRIMARY KEY,
+        il TEXT NOT NULL,
+        ilce TEXT NOT NULL,
+        mahalle TEXT,
+        tur TEXT NOT NULL,
+        kurum TEXT NOT NULL,
+        dosya_no TEXT,
+        nitelik TEXT NOT NULL,
+        m2 REAL,
+        muhammen_bedel REAL NOT NULL,
+        teminat REAL,
+        tarih TEXT,
+        durum TEXT DEFAULT 'Aktif',
+        risk_notu TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS musteriler (
+        id TEXT PRIMARY KEY,
+        ad_kod TEXT NOT NULL,
+        ilce TEXT,
+        tip TEXT,
+        butce_min REAL,
+        butce_max REAL,
+        min_m2 REAL,
+        notlar TEXT
+      );
+    `);
+
+    // Seed parcels
+    const insertParcel = db.prepare(`
+      INSERT OR REPLACE INTO parcels
+      (id, il, ilce, mahalle, ada, parsel, alan_m2, nitelik, imar_durumu, taks, kaks, fiyat_m2, tasinmaz_deger, payload_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const p of PARCELS) {
+      insertParcel.run(
+        p.id, p.il, p.ilce, p.mahalle, p.ada, p.parsel, p.alanM2,
+        p.nitelik, p.imarDurumu, p.taks, p.kaks, p.fiyatM2, p.tasinmazDeger,
+        JSON.stringify(p)
+      );
+    }
+
+    // Seed portfoy if empty
+    const portfoyCount = db.prepare("SELECT COUNT(*) AS c FROM portfoy").get().c;
+    if (portfoyCount === 0) {
+      const ins = db.prepare(`
+        INSERT INTO portfoy (id, baslik, il, ilce, mahalle, tip, durum, fiyat, m2, ada_parsel, imar, kaynak, sahibinden_url, ozet)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const item of SEED_PORTFOY) {
+        ins.run(
+          item.id, item.baslik, item.il, item.ilce, item.mahalle, item.tip,
+          item.durum, item.fiyat, item.m2, item.ada_parsel, item.imar,
+          item.kaynak, item.sahibinden_url, item.ozet
+        );
+      }
+    }
+
+    // Seed ihaleler if empty
+    const ihaleCount = db.prepare("SELECT COUNT(*) AS c FROM ihaleler").get().c;
+    if (ihaleCount === 0) {
+      const ins = db.prepare(`
+        INSERT INTO ihaleler (id, il, ilce, mahalle, tur, kurum, dosya_no, nitelik, m2, muhammen_bedel, teminat, tarih, durum, risk_notu)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const ih of SEED_IHALELER) {
+        ins.run(
+          ih.id, ih.il, ih.ilce, ih.mahalle, ih.tur, ih.kurum, ih.dosya_no,
+          ih.nitelik, ih.m2, ih.muhammen_bedel, ih.teminat, ih.tarih, ih.durum, ih.risk_notu
+        );
+      }
+    }
+
+    // Seed musteriler if empty
+    const musCount = db.prepare("SELECT COUNT(*) AS c FROM musteriler").get().c;
+    if (musCount === 0) {
+      const ins = db.prepare(`
+        INSERT INTO musteriler (id, ad_kod, ilce, tip, butce_min, butce_max, min_m2, notlar)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const m of SEED_MUSTERILER) {
+        ins.run(m.id, m.ad_kod, m.ilce, m.tip, m.butce_min, m.butce_max, m.min_m2, m.notlar);
+      }
+    }
+
+    db.exec("COMMIT;");
+  } catch (err) {
+    try { db.exec("ROLLBACK;"); } catch {}
+    throw err;
+  }
+}
+
 export function getDb() {
   if (dbInstance) return dbInstance;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new DatabaseSync(DB_PATH);
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS parcels (
-      id TEXT PRIMARY KEY,
-      il TEXT NOT NULL,
-      ilce TEXT NOT NULL,
-      mahalle TEXT NOT NULL,
-      ada TEXT NOT NULL,
-      parsel TEXT NOT NULL,
-      alan_m2 REAL NOT NULL,
-      nitelik TEXT,
-      imar_durumu TEXT,
-      taks REAL,
-      kaks REAL,
-      fiyat_m2 REAL,
-      tasinmaz_deger REAL,
-      payload_json TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS portfoy (
-      id TEXT PRIMARY KEY,
-      baslik TEXT NOT NULL,
-      il TEXT NOT NULL,
-      ilce TEXT NOT NULL,
-      mahalle TEXT,
-      tip TEXT NOT NULL,
-      durum TEXT NOT NULL,
-      fiyat REAL NOT NULL,
-      m2 REAL NOT NULL,
-      ada_parsel TEXT,
-      imar TEXT,
-      kaynak TEXT DEFAULT 'kurumsal-ornek',
-      sahibinden_url TEXT,
-      ozet TEXT,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-
-    CREATE TABLE IF NOT EXISTS ihaleler (
-      id TEXT PRIMARY KEY,
-      il TEXT NOT NULL,
-      ilce TEXT NOT NULL,
-      mahalle TEXT,
-      tur TEXT NOT NULL,
-      kurum TEXT NOT NULL,
-      dosya_no TEXT,
-      nitelik TEXT NOT NULL,
-      m2 REAL,
-      muhammen_bedel REAL NOT NULL,
-      teminat REAL,
-      tarih TEXT,
-      durum TEXT DEFAULT 'Aktif',
-      risk_notu TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS musteriler (
-      id TEXT PRIMARY KEY,
-      ad_kod TEXT NOT NULL,
-      ilce TEXT,
-      tip TEXT,
-      butce_min REAL,
-      butce_max REAL,
-      min_m2 REAL,
-      notlar TEXT
-    );
-  `);
-
-  // Seed parcels
-  const insertParcel = db.prepare(`
-    INSERT OR REPLACE INTO parcels
-    (id, il, ilce, mahalle, ada, parsel, alan_m2, nitelik, imar_durumu, taks, kaks, fiyat_m2, tasinmaz_deger, payload_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  for (const p of PARCELS) {
-    insertParcel.run(
-      p.id, p.il, p.ilce, p.mahalle, p.ada, p.parsel, p.alanM2,
-      p.nitelik, p.imarDurumu, p.taks, p.kaks, p.fiyatM2, p.tasinmazDeger,
-      JSON.stringify(p)
-    );
-  }
-
-  // Seed portfoy if empty
-  const portfoyCount = db.prepare("SELECT COUNT(*) AS c FROM portfoy").get().c;
-  if (portfoyCount === 0) {
-    const ins = db.prepare(`
-      INSERT INTO portfoy (id, baslik, il, ilce, mahalle, tip, durum, fiyat, m2, ada_parsel, imar, kaynak, sahibinden_url, ozet)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const item of SEED_PORTFOY) {
-      ins.run(
-        item.id, item.baslik, item.il, item.ilce, item.mahalle, item.tip,
-        item.durum, item.fiyat, item.m2, item.ada_parsel, item.imar,
-        item.kaynak, item.sahibinden_url, item.ozet
-      );
+  let lastErr;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    let db = null;
+    try {
+      db = new DatabaseSync(DB_PATH);
+      db.exec("PRAGMA busy_timeout = 8000;");
+      db.exec("PRAGMA journal_mode = WAL;");
+      seedIfEmpty(db);
+      dbInstance = db;
+      return db;
+    } catch (err) {
+      lastErr = err;
+      try { db?.close(); } catch {}
+      if (!isSqliteBusyError(err) || attempt === 5) throw err;
+      syncSleep(50 + Math.floor(Math.random() * 101));
     }
   }
-
-  // Seed ihaleler if empty
-  const ihaleCount = db.prepare("SELECT COUNT(*) AS c FROM ihaleler").get().c;
-  if (ihaleCount === 0) {
-    const ins = db.prepare(`
-      INSERT INTO ihaleler (id, il, ilce, mahalle, tur, kurum, dosya_no, nitelik, m2, muhammen_bedel, teminat, tarih, durum, risk_notu)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const ih of SEED_IHALELER) {
-      ins.run(
-        ih.id, ih.il, ih.ilce, ih.mahalle, ih.tur, ih.kurum, ih.dosya_no,
-        ih.nitelik, ih.m2, ih.muhammen_bedel, ih.teminat, ih.tarih, ih.durum, ih.risk_notu
-      );
-    }
-  }
-
-  // Seed musteriler if empty
-  const musCount = db.prepare("SELECT COUNT(*) AS c FROM musteriler").get().c;
-  if (musCount === 0) {
-    const ins = db.prepare(`
-      INSERT INTO musteriler (id, ad_kod, ilce, tip, butce_min, butce_max, min_m2, notlar)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const m of SEED_MUSTERILER) {
-      ins.run(m.id, m.ad_kod, m.ilce, m.tip, m.butce_min, m.butce_max, m.min_m2, m.notlar);
-    }
-  }
-
-  dbInstance = db;
-  return db;
+  throw lastErr;
 }
 
 export function listPortfoy({ ilce = "", tip = "", durum = "", q = "" } = {}) {
   const db = getDb();
   const rows = db.prepare("SELECT * FROM portfoy ORDER BY created_at DESC, id ASC").all();
-  const cleanQ = q.trim().toLowerCase();
+  const cleanQ = fold(q);
+  const ilceF = fold(ilce);
+  const tipF = fold(tip);
+  const durumF = fold(durum);
   return rows.filter((r) => {
-    if (ilce && r.ilce.toLowerCase() !== ilce.toLowerCase()) return false;
-    if (tip && r.tip.toLowerCase() !== tip.toLowerCase()) return false;
-    if (durum && r.durum.toLowerCase() !== durum.toLowerCase()) return false;
+    if (ilceF && fold(r.ilce) !== ilceF) return false;
+    if (tipF && fold(r.tip) !== tipF) return false;
+    if (durumF && fold(r.durum) !== durumF) return false;
     if (cleanQ) {
-      const hay = `${r.baslik} ${r.il} ${r.ilce} ${r.mahalle} ${r.tip} ${r.ada_parsel} ${r.ozet}`.toLowerCase();
+      const hay = fold(`${r.baslik} ${r.il} ${r.ilce} ${r.mahalle} ${r.tip} ${r.ada_parsel} ${r.ozet}`);
       if (!hay.includes(cleanQ)) return false;
     }
     return true;
@@ -557,12 +601,14 @@ export function getParcelById(id) {
 export function listAllParcels({ il = "", ilce = "", q = "" } = {}) {
   const db = getDb();
   const rows = db.prepare("SELECT payload_json FROM parcels").all().map((r) => JSON.parse(r.payload_json));
-  const cleanQ = q.trim().toLowerCase();
+  const cleanQ = fold(q);
+  const ilF = fold(il);
+  const ilceF = fold(ilce);
   return rows.filter((p) => {
-    if (il && p.il.toLowerCase() !== il.toLowerCase()) return false;
-    if (ilce && p.ilce.toLowerCase() !== ilce.toLowerCase()) return false;
+    if (ilF && fold(p.il) !== ilF) return false;
+    if (ilceF && fold(p.ilce) !== ilceF) return false;
     if (cleanQ) {
-      const hay = `${p.il} ${p.ilce} ${p.mahalle} ${p.ada}/${p.parsel} ${p.nitelik} ${p.imarDurumu}`.toLowerCase();
+      const hay = fold(`${p.il} ${p.ilce} ${p.mahalle} ${p.ada}/${p.parsel} ${p.nitelik} ${p.imarDurumu}`);
       if (!hay.includes(cleanQ)) return false;
     }
     return true;

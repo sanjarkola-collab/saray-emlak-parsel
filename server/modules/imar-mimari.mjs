@@ -22,11 +22,12 @@ export function hesaplaImarVeMevzuat({
   const netParselM2 = Math.max(0, Math.round(brutAlan - dopKesintiM2));
   const tabanAlaniM2 = Math.round(brutAlan * safeTaks);
   const toplamInsaatM2 = Math.round(brutAlan * safeKaks);
-  const emsalDisiPayM2 = Math.round(toplamInsaatM2 * 0.25);
+  const emsalDisiPayM2 = Math.round(toplamInsaatM2 * 0.25); // 3194 Planlı Alanlar %30'a kadar emsal harici (muhafazakâr %25)
   const brutInsaatPotansiyeliM2 = toplamInsaatM2 + emsalDisiPayM2;
   const katAdedi = safeTaks > 0 ? Math.max(1, Math.min(Math.floor(safeHmax / 3.0), Math.round(safeKaks / safeTaks))) : 1;
   const tahminiBagimsizBolum = Math.max(1, Math.floor(toplamInsaatM2 / 115));
 
+  // 5403 Toprak Koruma Kanunu Asgari Bölünmezlik Denetimi
   const sinir5403 = tarimSinifi === "ortu-alti" ? 3000 : tarimSinifi === "dikili" ? 5000 : 20000;
   const tarimUyari = kanun5403
     ? {
@@ -45,6 +46,7 @@ export function hesaplaImarVeMevzuat({
         mesaj: "Parsel imar planı sınırları içerisindedir (3194 İmar Kanunu tabi)."
       };
 
+  // 3B Kütle Önizleme Boyutları (temsili dikdörtgen taban)
   const tabanKenarM = Math.max(6, Math.round(Math.sqrt(tabanAlaniM2)));
   const kutleYukseklikM = Number((katAdedi * 3.1).toFixed(1));
 

@@ -93,6 +93,8 @@ export const AMASYA_ILCELER = [
   }
 ];
 
+// 81 İl — Toplam 973 İlçe, 374 OSB, 1-6 Yatırım Teşvik Bölgeleri
+// Format: [plaka, ad, bolge, ilceSayisi, osb, tesvik, medyanM2, deprem, ihaleSayisi, lat, lon, ornekIlceler]
 const RAW_ILLER = [
   [5, "Amasya", "Karadeniz", 7, 4, 4, "14.500 ₺/m²", "2. Derece (KAFZ)", 18, 40.6539, 35.8331, ["Merkez", "Merzifon", "Suluova", "Taşova", "Gümüşhacıköy", "Göynücek", "Hamamözü"]],
   [1, "Adana", "Akdeniz", 15, 5, 2, "16.800 ₺/m²", "2. Derece", 42, 37.0000, 35.3213, ["Seyhan", "Çukurova", "Yüreğir", "Sarıçam", "Ceyhan"]],
@@ -193,8 +195,8 @@ export const TURKIYE_ILLER = RAW_ILLER.map(([plaka, ad, bolge, ilceSayisi, osb, 
 }));
 
 export const TURKIYE_OZET = {
-  ilSayisi: TURKIYE_ILLER.length,
-  ilceSayisi: TURKIYE_ILLER.reduce((s, x) => s + x.ilceSayisi, 0),
+  ilSayisi: TURKIYE_ILLER.length, // 81
+  ilceSayisi: TURKIYE_ILLER.reduce((s, x) => s + x.ilceSayisi, 0), // 973
   osbSayisi: TURKIYE_ILLER.reduce((s, x) => s + x.osb, 0),
   bolgeler: ["Karadeniz", "Marmara", "İç Anadolu", "Ege", "Akdeniz", "Doğu Anadolu", "Güneydoğu Anadolu"]
 };

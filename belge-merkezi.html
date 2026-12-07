@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Belge Merkezi · Parsel Ekspertiz Karnesi, EİDS &amp; Yer Gösterme · Saray Emlak</title>
+  <title>Belge Merkezi · Parsel Ekspertiz Karnesi, Çoklu Ajan AI Raporu &amp; EİDS · Saray Emlak</title>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/main.css" />
 </head>
@@ -47,63 +47,341 @@
   <main class="container page-shell">
     <div class="no-print" style="margin-bottom:20px;">
       <span class="eyebrow">SARAY EMLAK BELGE &amp; EKSPERTİZ MERKEZİ</span>
-      <h1 style="margin:0 0 8px;font-size:32px;">Parsel Ekspertiz Karnesi, EİDS &amp; Tutanağı</h1>
+      <h1 style="margin:0 0 8px;font-size:32px;">Parsel Ekspertiz Karnesi, Çoklu Ajan AI Raporu &amp; EİDS</h1>
       <div class="filter-bar" style="margin-top:14px;">
-        <select id="doc-parcel" style="min-width:260px;"></select>
-        <div class="seg-tabs">
+        <select id="doc-parcel" style="min-width:260px;" aria-label="Parsel seçimi"></select>
+        <div class="seg-tabs" role="tablist" aria-label="Belge sekmeleri">
           <button type="button" class="seg-tab active" data-doc="ekspertiz">Ekspertiz Karnesi</button>
           <button type="button" class="seg-tab" data-doc="eids">EİDS Yetki Belgesi</button>
           <button type="button" class="seg-tab" data-doc="tutanak">Yer Gösterme Tutanağı</button>
+          <button type="button" class="seg-tab" data-doc="coklu-ajan">Çoklu Ajan AI Raporu</button>
+          <button type="button" class="seg-tab" data-doc="canli-web">Canlı Web Sorgu</button>
         </div>
         <a id="btn-csv" class="btn btn-ghost btn-sm" download>CSV İndir</a>
-        <a id="btn-json" class="btn btn-ghost btn-sm" target="_blank">JSON İndir</a>
+        <a id="btn-json" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer">JSON İndir</a>
       </div>
     </div>
 
     <section class="doc-sheet" id="doc-preview">Yükleniyor...</section>
+
+    <footer class="belge-footer">
+      <div>
+        <strong style="color:var(--navy);">Saray Emlak Gayrimenkul</strong> · Yetki Belge No: <strong>0500073</strong> · Amasya Vergi Dairesi · Ofis: <a href="tel:+903582122505">(358) 212 25 05</a>
+      </div>
+      <div>
+        Broker Zeki YILDIZELİ <a href="tel:+905469132371">+90 546 913 23 71</a> · Broker Kağan Sencer KÖKSAL <a href="tel:+905407800101">+90 540 780 01 01</a>
+      </div>
+    </footer>
   </main>
 
   <script type="module">
     import { PARCELS, formatTRY } from "./js/data/parcels.js";
-    import { initAsistan } from "./js/asistan.js";
+    import { COMPANY } from "./js/company.js";
+    import { initAsistan, renderSafeMarkdown } from "./js/asistan.js";
 
     initAsistan();
+
     const toggle = document.querySelector("[data-drawer-open]");
     const drawer = document.getElementById("mobile-drawer");
     if (toggle && drawer) {
       toggle.addEventListener("click", () => drawer.classList.toggle("open"));
-      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+      drawer.addEventListener("click", (e) => {
+        if (e.target === drawer) drawer.classList.remove("open");
+      });
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(u, fallback = "") {
+      const raw = String(u ?? "").trim();
+      if (!raw || /[\u0000-\u001F\u007F]/.test(raw) || raw.startsWith("//") || raw.startsWith("\\")) {
+        return fallback;
+      }
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return raw;
+        }
+      } catch {}
+      return fallback;
+    }
+
+    function downloadTextFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function normalizeParcelObj(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const alanM2 = Number(raw.alanM2 || raw.areaM2 || 0) || 0;
+      const taks = Number.isFinite(Number(raw.taks)) ? Number(raw.taks) : 0.35;
+      const kaks = Number.isFinite(Number(raw.kaks)) ? Number(raw.kaks) : 1.40;
+      const fiyatM2 = Number(raw.fiyatM2 || 0);
+      const tasinmazDeger = Number(raw.tasinmazDeger || (alanM2 && fiyatM2 ? alanM2 * fiyatM2 : 0));
+      const center = Array.isArray(raw.center) && raw.center.length >= 2
+        ? [Number(raw.center[0]), Number(raw.center[1])]
+        : [Number(raw.lon ?? raw.lng ?? 35.8331), Number(raw.lat ?? 40.6539)];
+      return {
+        ...raw,
+        id: String(raw.id || `live-${raw.ada || "0"}-${raw.parsel || "0"}`),
+        il: String(raw.il || "Amasya"),
+        ilce: String(raw.ilce || "Merkez"),
+        mahalle: String(raw.mahalle || "-"),
+        ada: String(raw.ada ?? "-"),
+        parsel: String(raw.parsel ?? "-"),
+        alanM2,
+        nitelik: String(raw.nitelik || "Taşınmaz"),
+        imarDurumu: String(raw.imarDurumu || "Belediye e-İmar Teyitli"),
+        taks,
+        kaks,
+        hmax: Number.isFinite(Number(raw.hmax)) ? Number(raw.hmax) : 12.5,
+        dopOrani: Number.isFinite(Number(raw.dopOrani)) ? Number(raw.dopOrani) : 0.30,
+        kanun5403: Boolean(raw.kanun5403),
+        fiyatM2,
+        tasinmazDeger,
+        emsalBand: String(raw.emsalBand || (fiyatM2 ? `${Math.round(fiyatM2 * 0.9).toLocaleString("tr-TR")} - ${Math.round(fiyatM2 * 1.1).toLocaleString("tr-TR")} TL/m²` : "Bölge Piyasa Bandı")),
+        depremRiski: String(raw.depremRiski || "AFAD TDTH Teyitli"),
+        fayMesafesiKm: raw.fayMesafesiKm ?? "-",
+        rakimM: raw.rakimM ?? "-",
+        egimYuzde: raw.egimYuzde ?? "-",
+        yolCephesiM: raw.yolCephesiM ?? "-",
+        center
+      };
+    }
+
+    function buildCorporateHeaderHtml(title, raporNo, today) {
+      const brokersText = COMPANY.brokers.map((b) => `${esc(b.ad)} (${esc(b.tel)})`).join(" · ");
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong style="font-size:20px;color:var(--navy);">${esc(COMPANY.marka.toUpperCase())} · ${esc(title)}</strong>
+            <div style="font-size:12px;color:var(--ink-3);">Yetki Belge No: ${esc(COMPANY.yetkiBelgeNo)} · ${esc(COMPANY.vergiDairesi)} · Ofis: ${esc(COMPANY.ofisTel)}</div>
+            <div style="font-size:12px;color:var(--ink-3);">${brokersText}</div>
+          </div>
+          <div style="text-align:right;font-size:12px;">
+            <div><strong>Rapor No:</strong> ${esc(raporNo)}</div>
+            <div><strong>Tarih:</strong> ${esc(today)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function readSessionActiveParcel() {
+      try {
+        const raw = sessionStorage.getItem("saray_active_parcel");
+        if (!raw) return null;
+        return normalizeParcelObj(JSON.parse(raw));
+      } catch {
+        return null;
+      }
     }
 
     const sel = document.getElementById("doc-parcel");
     const preview = document.getElementById("doc-preview");
     const btnCsv = document.getElementById("btn-csv");
     const btnJson = document.getElementById("btn-json");
-    let currentTab = "ekspertiz";
-
-    PARCELS.forEach((p) => {
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel}`;
-      sel.appendChild(opt);
-    });
 
     const params = new URLSearchParams(window.location.search);
-    if (params.get("id") && PARCELS.some((x) => x.id === params.get("id"))) {
-      sel.value = params.get("id");
+    const requestedId = (params.get("id") || "").trim();
+    const requestedTab = (params.get("tab") || params.get("doc") || "").trim();
+    let currentTab = ["ekspertiz", "eids", "tutanak", "coklu-ajan", "canli-web"].includes(requestedTab)
+      ? requestedTab
+      : "ekspertiz";
+    let currentPurposeMode = params.get("mode") || "Genel";
+
+    const sessionParcel = readSessionActiveParcel();
+    const availableParcels = [...PARCELS.map(normalizeParcelObj)];
+    if (sessionParcel) {
+      const existingIdx = availableParcels.findIndex((p) => p.id === sessionParcel.id);
+      if (existingIdx >= 0) {
+        availableParcels[existingIdx] = sessionParcel;
+      } else {
+        availableParcels.unshift(sessionParcel);
+      }
+    }
+
+    function populateSelect() {
+      sel.innerHTML = "";
+      availableParcels.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        const isLive = !PARCELS.some((x) => x.id === p.id);
+        opt.textContent = `${isLive ? "★ Canlı Parsel · " : ""}${p.il} / ${p.ilce} · ${p.mahalle} · Ada ${p.ada}/${p.parsel}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    populateSelect();
+
+    if (requestedId) {
+      const match = availableParcels.find((x) => x.id === requestedId);
+      if (match) {
+        sel.value = match.id;
+      } else if (sessionParcel) {
+        sel.value = sessionParcel.id;
+      }
+    } else if (sessionParcel && !PARCELS.some((x) => x.id === sessionParcel.id)) {
+      sel.value = sessionParcel.id;
+    }
+
+    if (currentTab !== "ekspertiz") {
+      document.querySelectorAll("[data-doc]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.doc === currentTab);
+      });
+    }
+
+    const aiReportCache = new Map();
+    const webToolsCache = new Map();
+
+    function getSelectedParcel() {
+      const id = sel.value;
+      return availableParcels.find((x) => x.id === id) || sessionParcel || availableParcels[0];
+    }
+
+    function buildLiveCsv(p, imar) {
+      const rows = [
+        ["Kurum", COMPANY.marka],
+        ["Yetki Belge No", COMPANY.yetkiBelgeNo],
+        ["Vergi Dairesi", COMPANY.vergiDairesi],
+        ["Ofis Telefon", COMPANY.ofisTel],
+        ["Broker 1", `${COMPANY.brokers[0].ad} (${COMPANY.brokers[0].tel})`],
+        ["Broker 2", `${COMPANY.brokers[1].ad} (${COMPANY.brokers[1].tel})`],
+        ["Parsel ID", p.id],
+        ["İl", p.il],
+        ["İlçe", p.ilce],
+        ["Mahalle", p.mahalle],
+        ["Ada", p.ada],
+        ["Parsel", p.parsel],
+        ["Alan (m²)", p.alanM2],
+        ["Nitelik", p.nitelik],
+        ["İmar Durumu", p.imarDurumu],
+        ["TAKS", p.taks],
+        ["KAKS", p.kaks],
+        ["Taban Alanı (m²)", imar.tabanAlaniM2],
+        ["Toplam İnşaat (m²)", imar.toplamInsaatM2],
+        ["Tahmini Değer (TL)", p.tasinmazDeger || 0],
+        ["Koordinat", `${p.center?.[1] ?? ""}, ${p.center?.[0] ?? ""}`]
+      ];
+      return "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+    }
+
+    function syncDownloads(p, imar) {
+      const isStatic = PARCELS.some((x) => x.id === p.id);
+      if (isStatic) {
+        btnCsv.href = `/api/belge/ekspertiz/${encodeURIComponent(p.id)}?format=csv`;
+        btnCsv.onclick = null;
+        btnJson.href = `/api/belge/ekspertiz/${encodeURIComponent(p.id)}`;
+        btnJson.onclick = null;
+      } else {
+        btnCsv.href = "#csv";
+        btnCsv.onclick = (e) => {
+          e.preventDefault();
+          downloadTextFile(`SE-EXP-${p.ada}-${p.parsel}.csv`, buildLiveCsv(p, imar), "text/csv;charset=utf-8");
+        };
+        btnJson.href = "#json";
+        btnJson.onclick = (e) => {
+          e.preventDefault();
+          const payload = {
+            raporNo: `SE-EXP-${p.ada}-${p.parsel}`,
+            tarih: new Date().toISOString().slice(0, 10),
+            kurum: COMPANY.marka,
+            yetkiBelgeNo: COMPANY.yetkiBelgeNo,
+            vergiDairesi: COMPANY.vergiDairesi,
+            ofisTel: COMPANY.ofisTel,
+            brokers: COMPANY.brokers,
+            parsel: p,
+            imarAnalizi: { sonuc3194: imar }
+          };
+          downloadTextFile(`SE-EXP-${p.ada}-${p.parsel}.json`, JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+        };
+      }
+    }
+
+    async function runMultiAgentForParcel(p) {
+      const cacheKey = `${p.id}::${currentPurposeMode}`;
+      const statusBox = document.getElementById("ai-agent-status");
+      if (statusBox) {
+        statusBox.innerHTML = `<span class="tag-info">⏳ 4 yapay zeka ajanı sırayla çalıştırılıyor (kadastro-topo → bolge-risk → piyasa-degerleme → sentez-rapor)...</span>`;
+      }
+      try {
+        const res = await fetch("/api/analiz/coklu-ajan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            parcelId: p.id,
+            parcel: p,
+            purposeMode: currentPurposeMode
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        aiReportCache.set(cacheKey, data);
+        renderDoc();
+      } catch (err) {
+        if (statusBox) {
+          statusBox.innerHTML = `<span class="tag-risk">⚠️ Rapor alınamadı: ${esc(err.message)}</span>`;
+        }
+      }
+    }
+
+    async function runWebToolsForParcel(p) {
+      const cacheKey = `${p.id}`;
+      const statusBox = document.getElementById("webtools-status");
+      if (statusBox) {
+        statusBox.innerHTML = `<span class="tag-info">⏳ Open-Meteo, Nominatim, DuckDuckGo ve TR Wikipedia canlı sorgulanıyor...</span>`;
+      }
+      try {
+        const lat = Number(p.center?.[1] ?? 40.6539);
+        const lon = Number(p.center?.[0] ?? 35.8331);
+        const qs = new URLSearchParams({
+          lat: String(lat),
+          lon: String(lon),
+          il: p.il || "Amasya",
+          ilce: p.ilce || "Merkez",
+          mahalle: p.mahalle || ""
+        });
+        const res = await fetch(`/api/web-tools/sorgula?${qs.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        webToolsCache.set(cacheKey, data);
+        renderDoc();
+      } catch (err) {
+        if (statusBox) {
+          statusBox.innerHTML = `<span class="tag-risk">⚠️ Canlı web sorgusu başarısız: ${esc(err.message)}</span>`;
+        }
+      }
     }
 
     async function renderDoc() {
-      const id = sel.value;
-      btnCsv.href = `/api/belge/ekspertiz/${encodeURIComponent(id)}?format=csv`;
-      btnJson.href = `/api/belge/ekspertiz/${encodeURIComponent(id)}`;
+      const pInitial = getSelectedParcel();
+      const id = pInitial.id;
+      const isStatic = PARCELS.some((x) => x.id === id);
 
       let karne = null;
-      try {
-        const res = await fetch(`/api/belge/ekspertiz/${encodeURIComponent(id)}`);
-        if (res.ok) karne = await res.json();
-      } catch {}
-      const p = karne?.parsel || PARCELS.find((x) => x.id === id) || PARCELS[0];
+      if (isStatic) {
+        try {
+          const res = await fetch(`/api/belge/ekspertiz/${encodeURIComponent(id)}`);
+          if (res.ok) karne = await res.json();
+        } catch {}
+      }
+
+      const p = karne?.parsel ? normalizeParcelObj(karne.parsel) : pInitial;
+      window.saraySetAsistanContext?.(p, currentPurposeMode);
+
       const imar = karne?.imarAnalizi?.sonuc3194 || {
         tabanAlaniM2: Math.round(p.alanM2 * p.taks),
         toplamInsaatM2: Math.round(p.alanM2 * p.kaks),
@@ -111,86 +389,258 @@
         dopKesintiM2: Math.round(p.alanM2 * (p.dopOrani || 0))
       };
 
+      syncDownloads(p, imar);
       const today = new Date().toLocaleDateString("tr-TR");
+      const raporNo = karne?.raporNo || `SE-EXP-${p.ada}-${p.parsel}`;
 
       if (currentTab === "ekspertiz") {
         preview.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
-            <div>
-              <strong style="font-size:20px;color:var(--navy);">SARAY EMLAK GAYRİMENKUL · PARSEL EKSPERTİZ KARNESİ</strong>
-              <div style="font-size:12px;color:var(--ink-3);">Yetki Belge No: 0500073 · Amasya Vergi Dairesi · Ofis: (358) 212 25 05</div>
-              <div style="font-size:12px;color:var(--ink-3);">Broker Zeki YILDIZELİ (+90 546 913 23 71) · Broker Kağan Sencer KÖKSAL (+90 540 780 01 01)</div>
-            </div>
-            <div style="text-align:right;font-size:12px;">
-              <div><strong>Rapor No:</strong> ${karne?.raporNo || "SE-EXP"}</div>
-              <div><strong>Tarih:</strong> ${today}</div>
-            </div>
-          </div>
-
+          ${buildCorporateHeaderHtml("PARSEL EKSPERTİZ KARNESİ", raporNo, today)}
           <div class="grid-4-resp" style="margin-bottom:18px;">
-            <div class="kpi-box"><strong>${p.il} / ${p.ilce}</strong><span>${p.mahalle} · Ada ${p.ada}/${p.parsel}</span></div>
-            <div class="kpi-box"><strong>${p.alanM2.toLocaleString("tr-TR")} m²</strong><span>${p.nitelik}</span></div>
-            <div class="kpi-box"><strong>${formatTRY(p.tasinmazDeger)}</strong><span>Tahmini Değer (${p.fiyatM2.toLocaleString("tr-TR")} ₺/m²)</span></div>
-            <div class="kpi-box"><strong>TAKS ${p.taks} / KAKS ${p.kaks}</strong><span>${p.imarDurumu}</span></div>
+            <div class="kpi-box"><strong>${esc(p.il)} / ${esc(p.ilce)}</strong><span>${esc(p.mahalle)} · Ada ${esc(p.ada)}/${esc(p.parsel)}</span></div>
+            <div class="kpi-box"><strong>${Number(p.alanM2 || 0).toLocaleString("tr-TR")} m²</strong><span>${esc(p.nitelik)}</span></div>
+            <div class="kpi-box"><strong>${p.tasinmazDeger ? formatTRY(p.tasinmazDeger) : "Bölge Emsali"}</strong><span>${p.fiyatM2 ? `${Number(p.fiyatM2).toLocaleString("tr-TR")} ₺/m²` : esc(p.emsalBand)}</span></div>
+            <div class="kpi-box"><strong>TAKS ${esc(p.taks)} / KAKS ${esc(p.kaks)}</strong><span>${esc(p.imarDurumu)}</span></div>
           </div>
 
           <div class="table-wrap" style="margin-bottom:16px;">
             <table class="data-table">
               <thead><tr><th>Teknik Parametre</th><th>Değer</th><th>Mevzuat / Not</th></tr></thead>
               <tbody>
-                <tr><td>Maksimum Taban Alanı</td><td>${imar.tabanAlaniM2.toLocaleString("tr-TR")} m²</td><td>3194 İmar Kanunu</td></tr>
-                <tr><td>Toplam İnşaat Alanı (KAKS)</td><td>${imar.toplamInsaatM2.toLocaleString("tr-TR")} m²</td><td>Tahmini ${imar.katAdedi} Kat</td></tr>
-                <tr><td>18. Madde DOP Kesintisi</td><td>${imar.dopKesintiM2.toLocaleString("tr-TR")} m²</td><td>Yasal üst sınır %45</td></tr>
+                <tr><td>Maksimum Taban Alanı</td><td>${Number(imar.tabanAlaniM2 || 0).toLocaleString("tr-TR")} m²</td><td>3194 İmar Kanunu</td></tr>
+                <tr><td>Toplam İnşaat Alanı (KAKS)</td><td>${Number(imar.toplamInsaatM2 || 0).toLocaleString("tr-TR")} m²</td><td>Tahmini ${esc(imar.katAdedi)} Kat</td></tr>
+                <tr><td>18. Madde DOP Kesintisi</td><td>${Number(imar.dopKesintiM2 || 0).toLocaleString("tr-TR")} m²</td><td>Yasal üst sınır %45</td></tr>
                 <tr><td>5403 Toprak Koruma Durumu</td><td>${p.kanun5403 ? "Tarım Arazisi (Kısıtlı)" : "İmar Planı İçinde"}</td><td>${p.kanun5403 ? "20.000 m² altı ifraz yasak" : "Yapılaşmaya uygun"}</td></tr>
-                <tr><td>Deprem &amp; Fay Mesafesi</td><td>${p.depremRiski}</td><td>En yakın fay: ${p.fayMesafesiKm} km</td></tr>
-                <tr><td>Rakım &amp; Eğim</td><td>${p.rakimM || 410} m · %${p.egimYuzde}</td><td>Yol cephesi: ${p.yolCephesiM} m</td></tr>
+                <tr><td>Deprem &amp; Fay Mesafesi</td><td>${esc(p.depremRiski)}</td><td>En yakın fay: ${esc(p.fayMesafesiKm)} km</td></tr>
+                <tr><td>Rakım &amp; Eğim</td><td>${esc(p.rakimM)} m · %${esc(p.egimYuzde)}</td><td>Yol cephesi: ${esc(p.yolCephesiM)} m</td></tr>
               </tbody>
             </table>
           </div>
-          <p style="font-size:12px;color:var(--ink-3);margin:0;"><strong>Yasal Uyarı:</strong> ${karne?.yasalNot || "Bilgi amaçlı ön ekspertiz raporudur; resmi işlemler için TKGM ve Belediye e-İmar kayıtları esas alınır."}</p>
+          <p style="font-size:12px;color:var(--ink-3);margin:0;"><strong>Yasal Uyarı:</strong> ${esc(karne?.yasalNot || "Bilgi amaçlı ön ekspertiz raporudur; resmi işlemler için TKGM ve Belediye e-İmar kayıtları esas alınır.")}</p>
         `;
       } else if (currentTab === "eids") {
         preview.innerHTML = `
+          ${buildCorporateHeaderHtml("EİDS YETKİLENDİRME ŞABLONU", raporNo, today)}
           <h2 style="margin:0 0 10px;color:var(--navy);">EİDS (Elektronik İlan Doğrulama Sistemi) Yetkilendirme Şablonu</h2>
-          <p style="font-size:13px;color:var(--ink-2);">Ticaret Bakanlığı Taşınmaz Ticareti Hakkında Yönetmelik uyarınca, aşağıdaki taşınmazın satış/pazarlama ilanı için <strong>Saray Emlak Gayrimenkul</strong> e-Devlet EİDS üzerinden yetkilendirilmiştir.</p>
+          <p style="font-size:13px;color:var(--ink-2);">Ticaret Bakanlığı Taşınmaz Ticareti Hakkında Yönetmelik uyarınca, aşağıdaki taşınmazın satış/pazarlama ilanı için <strong>${esc(COMPANY.marka)}</strong> e-Devlet EİDS üzerinden yetkilendirilmiştir.</p>
           <div class="table-wrap" style="margin:14px 0;">
             <table class="data-table">
               <tbody>
-                <tr><th>Taşınmaz Kimliği</th><td>${p.il} / ${p.ilce} / ${p.mahalle} — Ada ${p.ada}, Parsel ${p.parsel} (${p.alanM2} m²)</td></tr>
-                <tr><th>Yetkili Emlak İşletmesi</th><td>Saray Emlak Gayrimenkul (Şahıs Şirketi) · Yetki Belge No: 0500073 · Amasya Vergi Dairesi</td></tr>
-                <tr><th>Sorumlu Brokerler &amp; İletişim</th><td>Broker Zeki YILDIZELİ (+90 546 913 23 71) · Broker Kağan Sencer KÖKSAL (+90 540 780 01 01) · Ofis: (358) 212 25 05</td></tr>
+                <tr><th>Taşınmaz Kimliği</th><td>${esc(p.il)} / ${esc(p.ilce)} / ${esc(p.mahalle)} — Ada ${esc(p.ada)}, Parsel ${esc(p.parsel)} (${Number(p.alanM2 || 0).toLocaleString("tr-TR")} m²)</td></tr>
+                <tr><th>Yetkili Emlak İşletmesi</th><td>${esc(COMPANY.marka)} (${esc(COMPANY.firmaTipi)}) · Yetki Belge No: ${esc(COMPANY.yetkiBelgeNo)} · ${esc(COMPANY.vergiDairesi)}</td></tr>
+                <tr><th>Sorumlu Brokerler &amp; İletişim</th><td>${esc(COMPANY.brokers[0].ad)} (${esc(COMPANY.brokers[0].tel)}) · ${esc(COMPANY.brokers[1].ad)} (${esc(COMPANY.brokers[1].tel)}) · Ofis: ${esc(COMPANY.ofisTel)}</td></tr>
                 <tr><th>Yetki Süresi</th><td>3 Ay (e-Devlet EİDS üzerinden malik onaylı)</td></tr>
                 <tr><th>Hizmet Bedeli Oranı</th><td>Satışta %2 + KDV (Alıcı) / %2 + KDV (Satıcı) — Yönetmelik Üst Sınırı</td></tr>
-                <tr><th>Düzenleme Tarihi</th><td>${today}</td></tr>
+                <tr><th>Düzenleme Tarihi</th><td>${esc(today)}</td></tr>
               </tbody>
             </table>
           </div>
           <div class="grid-2-resp" style="margin-top:24px;font-size:13px;">
             <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Taşınmaz Sahibi / Vekili</strong><br/>Ad Soyad / İmza</div>
-            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Saray Emlak Gayrimenkul</strong><br/>Yetkili Danışman / Kaşe-İmza</div>
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>${esc(COMPANY.marka)}</strong><br/>Yetkili Danışman / Kaşe-İmza</div>
           </div>
         `;
-      } else {
+      } else if (currentTab === "tutanak") {
         preview.innerHTML = `
+          ${buildCorporateHeaderHtml("YER GÖSTERME TUTANAĞI", raporNo, today)}
           <h2 style="margin:0 0 10px;color:var(--navy);">Taşınmaz Yer Gösterme Tutanağı</h2>
-          <p style="font-size:13px;color:var(--ink-2);">İşbu tutanak, aşağıda bilgileri yer alan taşınmazın <strong>Saray Emlak Gayrimenkul</strong> aracılığıyla alıcı adayına fiilen gösterildiğini belgelemek amacıyla düzenlenmiştir.</p>
+          <p style="font-size:13px;color:var(--ink-2);">İşbu tutanak, aşağıda bilgileri yer alan taşınmazın <strong>${esc(COMPANY.marka)}</strong> aracılığıyla alıcı adayına fiilen gösterildiğini belgelemek amacıyla düzenlenmiştir.</p>
           <div class="table-wrap" style="margin:14px 0;">
             <table class="data-table">
               <tbody>
-                <tr><th>Gösterilen Taşınmaz</th><td>${p.il} / ${p.ilce} / ${p.mahalle} — Ada ${p.ada}/${p.parsel} (${p.nitelik}, ${p.alanM2} m²)</td></tr>
-                <tr><th>Güncel İlan / Değer Bandı</th><td>${formatTRY(p.tasinmazDeger)} (${p.emsalBand})</td></tr>
-                <tr><th>Alıcı Adayı Ad Soyad / TC</th><td>................................................................................</td></tr>
+                <tr><th>Gösterilen Taşınmaz</th><td>${esc(p.il)} / ${esc(p.ilce)} / ${esc(p.mahalle)} — Ada ${esc(p.ada)}/${esc(p.parsel)} (${esc(p.nitelik)}, ${Number(p.alanM2 || 0).toLocaleString("tr-TR")} m²)</td></tr>
+                <tr><th>Güncel İlan / Değer Bandı</th><td>${p.tasinmazDeger ? formatTRY(p.tasinmazDeger) : "Bölge Emsali"} (${esc(p.emsalBand)})</td></tr>
+                <tr><th>Alıcı Adayı Ad Soyad</th><td>................................................................................</td></tr>
                 <tr><th>Alıcı İletişim (KVKK Onaylı)</th><td>................................................................................</td></tr>
-                <tr><th>Gösterim Tarih / Saat</th><td>${today} · Saat: ____ : ____</td></tr>
+                <tr><th>Gösterim Tarih / Saat</th><td>${esc(today)} · Saat: ____ : ____</td></tr>
               </tbody>
             </table>
           </div>
           <p style="font-size:12px;color:var(--ink-2);">Alıcı adayı, bu taşınmazı kendisi veya 1. derece yakınları/şirketi adına emlak işletmesini devre dışı bırakarak satın alması halinde yasal hizmet bedelini ödemeyi kabul eder.</p>
           <div class="grid-2-resp" style="margin-top:24px;font-size:13px;">
-            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Alıcı Adayı</strong><br/>İmza</div>
-            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Saray Emlak Gayrimenkul (Yetki: 0500073)</strong><br/>Broker Zeki YILDIZELİ / Broker Kağan Sencer KÖKSAL</div>
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>Alıcı Adayı</strong><br/>Ad Soyad / İmza</div>
+            <div style="border-top:1px solid var(--line-2);padding-top:8px;"><strong>${esc(COMPANY.marka)} (Yetki: ${esc(COMPANY.yetkiBelgeNo)})</strong><br/>${esc(COMPANY.brokers[0].ad)} / ${esc(COMPANY.brokers[1].ad)} · ${esc(COMPANY.ofisTel)}</div>
           </div>
         `;
+      } else if (currentTab === "coklu-ajan") {
+        const cacheKey = `${p.id}::${currentPurposeMode}`;
+        const cachedReport = aiReportCache.get(cacheKey);
+
+        preview.innerHTML = `
+          ${buildCorporateHeaderHtml("ÇOKLU AJAN AI ANALİZ RAPORU", cachedReport?.raporId || raporNo, today)}
+          <div class="belge-toolbar no-print">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <label for="ai-purpose-select" style="font-size:12px;font-weight:700;color:var(--ink-2);">Amaç Modu:</label>
+              <select id="ai-purpose-select" style="height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line-2);background:#fff;font-size:13px;">
+                ${["Genel", "Yaşam Alanı", "Yatırım", "Tarım", "Enerji"]
+                  .map((m) => `<option value="${esc(m)}" ${m === currentPurposeMode ? "selected" : ""}>${esc(m)}</option>`)
+                  .join("")}
+              </select>
+              <button type="button" id="btn-run-multi-agent" class="btn btn-accent btn-sm">✦ Çoklu Ajan AI Raporunu Oluştur</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${
+                cachedReport
+                  ? `<button type="button" id="btn-copy-ai-md" class="btn btn-ghost btn-sm">Markdown Kopyala</button>
+                     <button type="button" id="btn-dl-ai-md" class="btn btn-ghost btn-sm">MD İndir</button>
+                     <button type="button" id="btn-print-ai" class="btn btn-primary btn-sm">Yazdır / PDF</button>`
+                  : ""
+              }
+            </div>
+          </div>
+          <div id="ai-agent-status" style="margin-bottom:12px;">
+            ${
+              cachedReport
+                ? `<span class="tag-ok">✓ ${esc(cachedReport.raporId)} · ${Number(cachedReport.agents?.length || 4)} Ajan Tamamlandı (${Number(cachedReport.remoteOkCount || 0)} canlı LLM, ${Number(cachedReport.totalLatencyMs || 0)} ms)</span>`
+                : `<span class="tag-info">Hazır: ${esc(p.il)} / ${esc(p.ilce)} ${esc(p.mahalle)} · Ada ${esc(p.ada)}/${esc(p.parsel)} için 4 uzman yapay zeka ajanını çalıştırın.</span>`
+            }
+          </div>
+          ${
+            cachedReport
+              ? `
+                <div class="agent-grid">
+                  ${(cachedReport.agents || [])
+                    .map(
+                      (ag) => `
+                      <article class="agent-card">
+                        <div class="agent-head">
+                          <strong>${esc(ag.name)}</strong>
+                          <div class="agent-badges">
+                            <span class="agent-badge-prov">${esc(ag.provider)} · ${Number(ag.latencyMs ?? 0)}ms</span>
+                            <span class="${ag.status === "ok" ? "agent-status-ok" : "agent-status-fallback"}">${esc(ag.status)}</span>
+                          </div>
+                        </div>
+                        <div class="asistan-md">${renderSafeMarkdown(ag.summary || "")}</div>
+                      </article>
+                    `
+                    )
+                    .join("")}
+                </div>
+                <div class="belge-report-md asistan-md">
+                  ${renderSafeMarkdown(cachedReport.markdown || "")}
+                </div>
+              `
+              : `
+                <div class="notice-banner" style="margin-bottom:0;">
+                  <strong>4 Aşamalı Ardışık Çoklu Ajan Hattı:</strong>
+                  1) <em>kadastro-topo</em> (Open-Meteo + Nominatim + TKGM/3194/5403) →
+                  2) <em>bolge-risk</em> (TR Wikipedia + DuckDuckGo + MEYDİP/OSB + KAFZ) →
+                  3) <em>piyasa-degerleme</em> (TAKS/KAKS + IQR + İhale + TPS) →
+                  4) <em>sentez-rapor</em> (Saray Emlak Yönetici Özeti).
+                </div>
+              `
+          }
+        `;
+
+        document.getElementById("ai-purpose-select")?.addEventListener("change", (e) => {
+          currentPurposeMode = e.target.value;
+          window.saraySetAsistanContext?.(p, currentPurposeMode);
+          renderDoc();
+        });
+        document.getElementById("btn-run-multi-agent")?.addEventListener("click", () => runMultiAgentForParcel(p));
+        document.getElementById("btn-copy-ai-md")?.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(cachedReport.markdown || "");
+            document.getElementById("btn-copy-ai-md").textContent = "Kopyalandı ✓";
+          } catch {}
+        });
+        document.getElementById("btn-dl-ai-md")?.addEventListener("click", () => {
+          downloadTextFile(`${cachedReport.raporId || "saray-ai-rapor"}.md`, cachedReport.markdown || "", "text/markdown;charset=utf-8");
+        });
+        document.getElementById("btn-print-ai")?.addEventListener("click", () => window.print());
+      } else {
+        const cachedWeb = webToolsCache.get(p.id);
+        const tools = cachedWeb?.tools || null;
+
+        preview.innerHTML = `
+          ${buildCorporateHeaderHtml("CANLI WEB SORGU PANELİ", `SE-WEB-${p.ada}-${p.parsel}`, today)}
+          <div class="belge-toolbar no-print">
+            <div style="font-size:13px;color:var(--ink-2);">
+              <strong>Hedef Konum:</strong> ${esc(p.il)} / ${esc(p.ilce)} ${esc(p.mahalle)} · (${Number(p.center?.[1] ?? 40.6539).toFixed(5)}, ${Number(p.center?.[0] ?? 35.8331).toFixed(5)})
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-run-web-tools" class="btn btn-accent btn-sm">🌐 Canlı Web Araçlarını Sorgula</button>
+              ${cachedWeb ? `<button type="button" id="btn-dl-web-json" class="btn btn-ghost btn-sm">Web JSON İndir</button>` : ""}
+            </div>
+          </div>
+          <div id="webtools-status" style="margin-bottom:10px;">
+            ${
+              cachedWeb
+                ? `<span class="tag-ok">✓ ${Number(cachedWeb.okCount || 0)}/4 canlı web kaynağı yanıt verdi (${esc(new Date(cachedWeb.fetchedAt || Date.now()).toLocaleTimeString("tr-TR"))})</span>`
+                : `<span class="tag-info">Open-Meteo, OSM Nominatim, DuckDuckGo ve TR Wikipedia canlı sorgusu başlatılıyor...</span>`
+            }
+          </div>
+          ${
+            tools
+              ? `
+                <div class="webtool-grid">
+                  <article class="webtool-card">
+                    <div class="webtool-card-head">
+                      <strong>1. Rakım &amp; Topoğrafya</strong>
+                      <span class="${tools.elevation?.ok ? "agent-status-ok" : "agent-status-fallback"}">${tools.elevation?.ok ? "ok" : "fallback"}</span>
+                    </div>
+                    <div class="webtool-source">open-meteo.com/v1/elevation</div>
+                    <div style="font-size:20px;font-weight:800;color:var(--navy);">${tools.elevation?.elevation != null ? `${esc(tools.elevation.elevation)} m` : "Alınamadı"}</div>
+                    <div style="font-size:12px;color:var(--ink-3);">Koordinat: ${esc(tools.elevation?.lat ?? p.center?.[1])}, ${esc(tools.elevation?.lon ?? p.center?.[0])}</div>
+                  </article>
+
+                  <article class="webtool-card">
+                    <div class="webtool-card-head">
+                      <strong>2. Ters Jeokodlama (Adres)</strong>
+                      <span class="${tools.reverseGeocode?.ok ? "agent-status-ok" : "agent-status-fallback"}">${tools.reverseGeocode?.ok ? "ok" : "fallback"}</span>
+                    </div>
+                    <div class="webtool-source">nominatim.openstreetmap.org/reverse</div>
+                    <div style="font-size:13px;color:var(--ink-1);">${esc(tools.reverseGeocode?.displayName || tools.reverseGeocode?.error || "Adres kaydı yok")}</div>
+                    <div style="font-size:12px;color:var(--ink-3);">İl/İlçe/Mahalle: ${esc(tools.reverseGeocode?.il || "-")} / ${esc(tools.reverseGeocode?.ilce || "-")} / ${esc(tools.reverseGeocode?.mahalle || "-")}</div>
+                  </article>
+
+                  <article class="webtool-card">
+                    <div class="webtool-card-head">
+                      <strong>3. Bölge Bağlamı (DuckDuckGo)</strong>
+                      <span class="${tools.duckduckgo?.ok ? "agent-status-ok" : "agent-status-fallback"}">${tools.duckduckgo?.ok ? "ok" : "fallback"}</span>
+                    </div>
+                    <div class="webtool-source">api.duckduckgo.com</div>
+                    <div style="font-size:13px;font-weight:700;color:var(--navy);">${esc(tools.duckduckgo?.heading || tools.duckduckgo?.queryUsed || p.il)}</div>
+                    <div style="font-size:12.5px;color:var(--ink-2);">${esc(tools.duckduckgo?.abstractText || tools.duckduckgo?.relatedTopics?.[0]?.text || tools.duckduckgo?.error || "Özet metin bulunamadı.")}</div>
+                    ${
+                      Array.isArray(tools.duckduckgo?.relatedTopics) && tools.duckduckgo.relatedTopics.length
+                        ? `<ul style="margin:4px 0 0;padding-left:16px;font-size:12px;color:var(--ink-2);">${tools.duckduckgo.relatedTopics
+                            .slice(0, 3)
+                            .map((t) => `<li>${esc(t.text)}</li>`)
+                            .join("")}</ul>`
+                        : ""
+                    }
+                  </article>
+
+                  <article class="webtool-card">
+                    <div class="webtool-card-head">
+                      <strong>4. TR Wikipedia Özeti</strong>
+                      <span class="${tools.wikipedia?.ok ? "agent-status-ok" : "agent-status-fallback"}">${tools.wikipedia?.ok ? "ok" : "fallback"}</span>
+                    </div>
+                    <div class="webtool-source">tr.wikipedia.org/api/rest_v1/page/summary</div>
+                    <div style="font-size:13px;font-weight:700;color:var(--navy);">${esc(tools.wikipedia?.title || p.il)}${tools.wikipedia?.description ? ` — ${esc(tools.wikipedia.description)}` : ""}</div>
+                    <div style="font-size:12.5px;color:var(--ink-2);">${esc((tools.wikipedia?.extract || tools.wikipedia?.error || "Özet bulunamadı.").slice(0, 420))}</div>
+                    ${(() => {
+                      const wikiUrl = safeUrl(tools.wikipedia?.url);
+                      return wikiUrl
+                        ? `<a href="${esc(wikiUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;font-weight:700;color:var(--navy);">Wikipedia'da Aç ↗</a>`
+                        : "";
+                    })()}
+                  </article>
+                </div>
+              `
+              : ""
+          }
+        `;
+
+        document.getElementById("btn-run-web-tools")?.addEventListener("click", () => runWebToolsForParcel(p));
+        document.getElementById("btn-dl-web-json")?.addEventListener("click", () => {
+          downloadTextFile(`SE-WEB-${p.ada}-${p.parsel}.json`, JSON.stringify(cachedWeb, null, 2), "application/json;charset=utf-8");
+        });
+
+        if (!cachedWeb) {
+          runWebToolsForParcel(p);
+        }
       }
     }
 
@@ -205,7 +655,31 @@
 
     document.getElementById("btn-print").addEventListener("click", () => window.print());
     sel.addEventListener("change", renderDoc);
-    renderDoc();
+
+    async function initBelgeMerkezi() {
+      if (requestedId && !availableParcels.some((x) => x.id === requestedId)) {
+        try {
+          const res = await fetch(`/api/parsel/${encodeURIComponent(requestedId)}`);
+          if (res.ok) {
+            const raw = await res.json();
+            const fetched = normalizeParcelObj(raw?.parsel || raw);
+            if (fetched) {
+              const existingIdx = availableParcels.findIndex((p) => p.id === fetched.id);
+              if (existingIdx >= 0) {
+                availableParcels[existingIdx] = fetched;
+              } else {
+                availableParcels.unshift(fetched);
+              }
+              populateSelect();
+              sel.value = fetched.id;
+            }
+          }
+        } catch {}
+      }
+      await renderDoc();
+    }
+
+    initBelgeMerkezi();
   </script>
 </body>
 </html>

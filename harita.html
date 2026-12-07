@@ -56,16 +56,20 @@
     <div id="map"></div>
 
     <div class="map-top-left">
-      <form class="map-search-box" id="top-search-form">
-        <span style="font-size:12px;font-weight:800;color:var(--navy);">TR</span>
-        <input type="text" id="top-search-input" placeholder="Amasya 124/12, Merzifon veya 81 il ara" aria-label="Parsel ara" />
-        <button type="submit" class="btn btn-accent btn-sm">Ara</button>
-      </form>
+      <div class="search-wrap">
+        <form class="map-search-box" id="top-search-form" autocomplete="off">
+          <span style="font-size:12px;font-weight:800;color:var(--navy);">TR</span>
+          <input type="text" id="top-search-input" placeholder="Amasya 124/12, 40.6539 35.8331 veya il/ilçe ara" aria-label="Parsel ara" />
+          <button type="submit" class="btn btn-accent btn-sm">Ara</button>
+        </form>
+        <div id="search-autocomplete" class="search-autocomplete" role="listbox" style="display:none;"></div>
+      </div>
 
       <div class="map-pills">
         <button type="button" class="map-pill" id="pill-layers">Katmanlar</button>
-        <button type="button" class="map-pill" id="pill-measure">Mesafe / Alan Ölç</button>
+        <button type="button" class="map-pill" id="pill-measure">Ölçüm</button>
         <button type="button" class="map-pill" id="pill-history">Sorgulananlar</button>
+        <button type="button" class="map-pill" id="pill-print" title="Yazdır / PDF">Yazdır / PDF</button>
       </div>
 
       <section class="map-panel" aria-label="Parsel Sorgulama">
@@ -77,15 +81,26 @@
         <div class="switch-row">
           <div>
             <strong>Haritaya dokununca sorgula</strong>
-            <span>Kapalıyken haritayı rahatça kaydırırsınız</span>
+            <span>Kapalıyken haritayı rahatça kaydırırsınız (kalıcı tercih)</span>
           </div>
           <input type="checkbox" id="toggle-click-query" checked aria-label="Haritaya dokununca sorgula" />
         </div>
 
-        <div id="measure-box" style="display:none;background:var(--hot-soft);border:1px solid var(--orange);border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;">
-          <strong style="display:block;color:var(--hot-yazi);margin-bottom:4px;">Mesafe / Alan Ölçüm Modu Aktif</strong>
-          <div id="measure-output">Haritada en az 2 noktaya tıklayın (alan için 3+ nokta).</div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-clear" style="margin-top:6px;">Ölçümü Temizle</button>
+        <div id="measure-box" class="measure-box" style="display:none;">
+          <div class="measure-box-head">
+            <strong>Mesafe / Alan Ölçümü</strong>
+            <div class="measure-modes">
+              <button type="button" class="measure-mode-btn active" data-mmode="mesafe" id="btn-mmode-mesafe">Mesafe</button>
+              <button type="button" class="measure-mode-btn" data-mmode="alan" id="btn-mmode-alan">Alan</button>
+            </div>
+          </div>
+          <div id="measure-output">Haritada en az 2 noktaya tıklayın. Geri al (Backspace), Bitir (Enter), Çık (Esc).</div>
+          <div class="measure-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-undo">Geri al</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-measure-finish">Bitir</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-clear">Temizle</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-exit">Çık</button>
+          </div>
         </div>
 
         <div id="query-status" style="display:none;font-size:12px;padding:8px 10px;border-radius:10px;margin-bottom:10px;background:var(--info-bg);color:var(--info);font-weight:600;"></div>
@@ -144,9 +159,48 @@
         <div id="panel-body" style="display:none;"></div>
 
         <div class="layer-drawer" id="layer-drawer" style="display:none;">
-          <label class="layer-toggle"><span>Kadastral Parsel Sınırları</span><input type="checkbox" id="chk-parcel-layer" checked /></label>
-          <label class="layer-toggle"><span>İmar Planı Önizleme</span><input type="checkbox" checked /></label>
-          <label class="layer-toggle"><span>Deprem &amp; Fay Katmanı</span><input type="checkbox" checked /></label>
+          <div class="layer-section">
+            <strong class="layer-section-title">Temel &amp; Açık Plan Katmanları</strong>
+            <label class="layer-toggle"><span>Kadastral Parsel Sınırları</span><input type="checkbox" id="chk-parcel-layer" checked /></label>
+            <label class="layer-toggle"><span>Açık Plan / İmar Önizleme</span><input type="checkbox" id="chk-acik-plan" checked /></label>
+            <div class="acik-plan-controls">
+              <label for="acik-plan-opacity">Plan Opaklığı: <b id="acik-plan-opacity-val">%75</b></label>
+              <input type="range" id="acik-plan-opacity" min="10" max="100" step="5" value="75" />
+            </div>
+            <label class="layer-toggle"><span>Beyaz Zemin (#FFFFFF Kağıt Modu)</span><input type="checkbox" id="chk-white-paper" /></label>
+            <label class="layer-toggle"><span>Taşınmaz İhaleleri (İcra / Hazine)</span><input type="checkbox" id="chk-ihale-layer" /></label>
+          </div>
+
+          <div class="layer-section">
+            <strong class="layer-section-title">MEYDİP Sanayi &amp; Teşvik Katmanları</strong>
+            <label class="layer-toggle"><span><i class="layer-dot" style="background:#6366f1;"></i>Organize Sanayi Bölgeleri (OSB)</span><input type="checkbox" id="chk-meydip-osb" /></label>
+            <label class="layer-toggle"><span><i class="layer-dot" style="background:#0ea5e9;"></i>Endüstri Bölgeleri (EB)</span><input type="checkbox" id="chk-meydip-eb" /></label>
+            <label class="layer-toggle"><span><i class="layer-dot" style="background:#14b8a6;"></i>Teknoloji Geliştirme (TGB)</span><input type="checkbox" id="chk-meydip-tgb" /></label>
+            <label class="layer-toggle"><span><i class="layer-dot" style="background:#f59e0b;"></i>Yatırım Teşvik Bölgeleri (1–6)</span><input type="checkbox" id="chk-meydip-tesvik" /></label>
+
+            <div class="osb-filter-box">
+              <input type="text" id="osb-search-input" placeholder="OSB ara (Örn: Amasya, Merzifon)" />
+              <label class="layer-toggle" style="font-size:12px;">
+                <span>Yalnızca Boş Sanayi Parselleri</span>
+                <input type="checkbox" id="chk-osb-bos-only" />
+              </label>
+              <div id="osb-search-results" class="osb-search-results"></div>
+            </div>
+          </div>
+
+          <div class="layer-section">
+            <strong class="layer-section-title">9 Çevre &amp; Afet Risk Katmanı</strong>
+            <div id="risk-overlays-list" class="risk-overlays-list"></div>
+          </div>
+
+          <div class="layer-section">
+            <strong class="layer-section-title">KML / KMZ / GeoJSON Dosyası Yükle</strong>
+            <div class="kml-upload-box">
+              <input type="file" id="kml-upload-input" accept=".kml,.kmz,.geojson,.json" aria-label="KML KMZ GeoJSON yükle" />
+              <small style="display:block;color:var(--ink-3);margin-top:4px;">En fazla 25 MB · WGS84 · Otomatik alan &amp; kenar hesabı</small>
+            </div>
+            <div id="kml-upload-summary" class="kml-upload-summary" style="display:none;"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -156,10 +210,37 @@
       <button type="button" class="tool-btn" id="btn-locate" title="Parsele Odaklan">⌖</button>
       <button type="button" class="tool-btn" id="btn-zoom-in" title="Yakınlaştır">+</button>
       <button type="button" class="tool-btn" id="btn-zoom-out" title="Uzaklaştır">−</button>
-      <button type="button" class="tool-btn active-3d" id="btn-3d" title="3B Açı">3B</button>
+      <button type="button" class="tool-btn active-3d" id="btn-3d" title="3B Arazi &amp; Açı">3B</button>
       <button type="button" class="basemap-btn" id="btn-basemap" title="Altlık Değiştir (Uydu/Hibrit/Harita/Gece)">Uydu</button>
     </div>
   </main>
+
+  <!-- Çoklu Ajan AI Analiz Raporu Modal -->
+  <div id="multi-agent-modal" class="ai-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title" style="display:none;">
+    <div class="ai-modal">
+      <div class="ai-modal-head">
+        <div>
+          <h3 id="ai-modal-title">✦ Çoklu Ajan AI Parsel Analiz Raporu</h3>
+          <small id="ai-modal-sub">Canlı Web Araçları + 4 Sıralı Yapay Zeka Ajanı</small>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-ai-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div id="ai-modal-body" class="ai-modal-body"></div>
+      <div class="ai-modal-foot">
+        <div class="ai-modal-brand">
+          <strong>Saray Emlak Gayrimenkul</strong> · Yetki Belge No: <b>0500073</b> · Amasya Vergi Dairesi · Tel: (358) 212 25 05<br/>
+          <span>Broker Zeki YILDIZELİ +90 546 913 23 71 · Broker Kağan Sencer KÖKSAL +90 540 780 01 01</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-ai-download-md">Markdown İndir</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-ai-print">Yazdır / PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yazdır / PDF Kök Konteyneri -->
+  <section id="print-root" class="print-root" aria-hidden="true"></section>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script type="module" src="js/harita.js"></script>

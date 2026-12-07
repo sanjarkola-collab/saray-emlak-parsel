@@ -1,5 +1,8 @@
-const GLOBAL_DEADLINE_BUDGET_MS = 20000;
+import { createHash } from "node:crypto";
+
+const GLOBAL_DEADLINE_BUDGET_MS = 25000;
 const CACHE_TTL_MS = 60000;
+const MAX_CACHE_SIZE = 200;
 const COOLDOWN_MS = 60000;
 
 const cache = new Map();
@@ -11,8 +14,25 @@ const PROVIDERS = [
   { id: "openrouter", name: "OpenRouter", envKey: "OPENROUTER_API_KEY", model: "google/gemini-2.0-flash-exp:free", timeoutMs: 5000 },
   { id: "cerebras", name: "Cerebras Cloud", envKey: "CEREBRAS_API_KEY", model: "llama3.1-8b", timeoutMs: 3500 },
   { id: "deepseek", name: "DeepSeek", envKey: "DEEPSEEK_API_KEY", model: "deepseek-chat", timeoutMs: 4500 },
-  { id: "pollinations", name: "Pollinations AI (Keyless)", envKey: null, model: "openai", timeoutMs: 5500 }
+  { id: "pollinations", name: "Pollinations AI (Keyless)", envKey: null, model: "openai", timeoutMs: 16000 }
 ];
+
+const RATE_LIMIT_RE = /rate limit|too many requests|error 50\d|<!doctype/i;
+
+function isValidCompletionText(text) {
+  const clean = String(text || "").trim();
+  if (clean.length < 20) return false;
+  if (RATE_LIMIT_RE.test(clean)) return false;
+  return true;
+}
+
+function sha256(str) {
+  return createHash("sha256").update(String(str || "")).digest("hex").slice(0, 16);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function getCircuit(id) {
   if (!circuitState.has(id)) {
@@ -44,41 +64,14 @@ function isConfigured(p) {
   return !p.envKey || Boolean(process.env[p.envKey]);
 }
 
-async function callProvider(p, prompt, systemPrompt) {
+async function callOpenAiCompatible(p, endpoint, prompt, systemPrompt, maxTokens) {
   const signal = AbortSignal.timeout(p.timeoutMs);
-
-  if (p.id === "gemini") {
-    const key = process.env.GEMINI_API_KEY;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\nSoru: ${prompt}` }] }]
-      })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error("Empty Gemini response");
-    return text.trim();
-  }
-
-  const endpoints = {
-    groq: "https://api.groq.com/openai/v1/chat/completions",
-    openrouter: "https://openrouter.ai/api/v1/chat/completions",
-    cerebras: "https://api.cerebras.ai/v1/chat/completions",
-    deepseek: "https://api.deepseek.com/v1/chat/completions",
-    pollinations: "https://text.pollinations.ai/openai"
-  };
-
   const headers = { "Content-Type": "application/json" };
   if (p.envKey && process.env[p.envKey]) {
     headers.Authorization = `Bearer ${process.env[p.envKey]}`;
   }
 
-  const res = await fetch(endpoints[p.id], {
+  const res = await fetch(endpoint, {
     method: "POST",
     headers,
     signal,
@@ -89,14 +82,69 @@ async function callProvider(p, prompt, systemPrompt) {
         { role: "user", content: prompt }
       ],
       temperature: 0.4,
-      max_tokens: 420
+      max_tokens: maxTokens
     })
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content;
-  if (!text) throw new Error("Empty completion");
-  return text.trim();
+
+  const rawBody = await res.text();
+  if (RATE_LIMIT_RE.test(rawBody)) {
+    throw new Error("Rate limit or error notice in response body");
+  }
+
+  let text = "";
+  try {
+    const data = JSON.parse(rawBody);
+    text = String(data?.choices?.[0]?.message?.content || "").trim();
+  } catch {
+    text = rawBody.trim();
+  }
+
+  if (!isValidCompletionText(text)) {
+    throw new Error("Invalid or rate-limited completion");
+  }
+  return text;
+}
+
+async function callProvider(p, prompt, systemPrompt, maxTokens = 420) {
+  if (p.id === "gemini") {
+    const signal = AbortSignal.timeout(p.timeoutMs);
+    const key = process.env.GEMINI_API_KEY;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent?key=${encodeURIComponent(key)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\nSoru: ${prompt}` }] }],
+        generationConfig: { maxOutputTokens: maxTokens }
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    if (!text) throw new Error("Empty Gemini response");
+    return text;
+  }
+
+  const endpoints = {
+    groq: "https://api.groq.com/openai/v1/chat/completions",
+    openrouter: "https://openrouter.ai/api/v1/chat/completions",
+    cerebras: "https://api.cerebras.ai/v1/chat/completions",
+    deepseek: "https://api.deepseek.com/v1/chat/completions",
+    pollinations: "https://text.pollinations.ai/openai"
+  };
+
+  if (p.id === "pollinations") {
+    try {
+      return await callOpenAiCompatible(p, endpoints.pollinations, prompt, systemPrompt, maxTokens);
+    } catch (firstErr) {
+      await sleep(1200);
+      return await callOpenAiCompatible(p, endpoints.pollinations, prompt, systemPrompt, maxTokens);
+    }
+  }
+
+  return await callOpenAiCompatible(p, endpoints[p.id], prompt, systemPrompt, maxTokens);
 }
 
 function localSarayFallback(prompt) {
@@ -133,14 +181,23 @@ export function getFailoverStatus() {
   };
 }
 
-export async function runFailoverCompletion({ prompt, provider = "auto", systemPrompt }) {
+export async function runFailoverCompletion({
+  prompt,
+  provider = "auto",
+  systemPrompt,
+  maxTokens = 420,
+  bypassCache = false
+}) {
   const cleanPrompt = String(prompt || "").trim();
+  const safeMaxTokens = Math.max(64, Math.min(4096, Number(maxTokens) || 420));
   const sys = systemPrompt || "Sen Saray Emlak Gayrimenkul için çalışan Türkiye parsel, 3194 İmar Kanunu, TAKS/KAKS ve arsa değerleme uzmanısın. Kısa, net ve Türkçe yanıt ver.";
-  const cacheKey = `${provider}::${cleanPrompt.toLowerCase()}`;
+  const cacheKey = `${provider}::${safeMaxTokens}::${sha256(sys)}::${cleanPrompt.toLowerCase()}`;
 
-  const cached = cache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    return { ...cached.value, cached: true };
+  if (!bypassCache) {
+    const cached = cache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return { ...cached.value, cached: true };
+    }
   }
 
   const startedAt = Date.now();
@@ -162,7 +219,7 @@ export async function runFailoverCompletion({ prompt, provider = "auto", systemP
     }
 
     try {
-      const text = await callProvider(p, cleanPrompt, sys);
+      const text = await callProvider(p, cleanPrompt, sys, safeMaxTokens);
       recordSuccess(p.id);
       const result = {
         text,
@@ -171,7 +228,15 @@ export async function runFailoverCompletion({ prompt, provider = "auto", systemP
         cached: false,
         attempts: [...attempts, { provider: p.id, status: "ok" }]
       };
-      cache.set(cacheKey, { ts: Date.now(), value: result });
+      if (!bypassCache) {
+        if (cache.has(cacheKey)) {
+          cache.delete(cacheKey);
+        } else if (cache.size >= MAX_CACHE_SIZE) {
+          const oldestKey = cache.keys().next().value;
+          if (oldestKey !== undefined) cache.delete(oldestKey);
+        }
+        cache.set(cacheKey, { ts: Date.now(), value: result });
+      }
       return result;
     } catch (err) {
       recordFailure(p.id, err.message);

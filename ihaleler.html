@@ -92,30 +92,43 @@
     const grid = document.getElementById("ihale-grid");
     const countEl = document.getElementById("ih-count");
 
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     async function loadIhaleler() {
       const qs = new URLSearchParams({ q: qEl.value, il: ilEl.value, tur: turEl.value });
       const res = await fetch(`/api/ihaleler?${qs}`);
       const data = await res.json();
       const list = data.ihaleler || [];
       countEl.textContent = `${list.length} Aktif İhale`;
-      grid.innerHTML = list.map((ih) => `
+      grid.innerHTML = list.map((ih) => {
+        const tur = ih.tur || ih.ihale_turu || "";
+        const tarih = ih.tarih || ih.ihale_tarihi || "";
+        return `
         <article class="province-card ${ih.il === "Amasya" ? "featured" : ""}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="${ih.tur === "Hazine" ? "tag-ok" : ih.tur === "İzale-i Şuyu" ? "tag-info" : "tag-warn"}">${ih.tur}</span>
-            <span style="font-size:12px;color:var(--ink-3);font-weight:700;">${ih.dosya_no} · ${ih.tarih}</span>
+            <span class="${tur === "Hazine" ? "tag-ok" : tur === "İzale-i Şuyu" ? "tag-info" : "tag-warn"}">${esc(tur)}</span>
+            <span style="font-size:12px;color:var(--ink-3);font-weight:700;">${esc(ih.dosya_no)} · ${esc(tarih)}</span>
           </div>
-          <strong style="font-size:16px;color:var(--navy);">${ih.il} / ${ih.ilce} · ${ih.mahalle}</strong>
-          <div style="font-size:13px;color:var(--ink-1);font-weight:600;">${ih.nitelik}</div>
-          <div style="font-size:12px;color:var(--ink-3);">${ih.kurum}</div>
+          <strong style="font-size:16px;color:var(--navy);">${esc(ih.il)} / ${esc(ih.ilce)} · ${esc(ih.mahalle)}</strong>
+          <div style="font-size:13px;color:var(--ink-1);font-weight:600;">${esc(ih.nitelik)}</div>
+          <div style="font-size:12px;color:var(--ink-3);">${esc(ih.kurum)}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
-            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(ih.muhammen_bedel)}</strong><span>Muhammen Bedel</span></div>
-            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(ih.teminat)}</strong><span>Teminat (%10)</span></div>
+            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(Number(ih.muhammen_bedel || 0))}</strong><span>Muhammen Bedel</span></div>
+            <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(Number(ih.teminat || 0))}</strong><span>Teminat (%10)</span></div>
           </div>
           <div style="font-size:12px;background:var(--paper);padding:8px 10px;border-radius:8px;color:var(--ink-2);">
-            <strong>Mevzuat / Risk Notu:</strong> ${ih.risk_notu}
+            <strong>Mevzuat / Risk Notu:</strong> ${esc(ih.risk_notu)}
           </div>
         </article>
-      `).join("") || `<p style="color:var(--ink-3);">Filtreye uygun ihale bulunamadı.</p>`;
+      `;
+      }).join("") || `<p style="color:var(--ink-3);">Filtreye uygun ihale bulunamadı.</p>`;
     }
 
     [qEl, ilEl, turEl].forEach((el) => el.addEventListener("input", loadIhaleler));

@@ -12,7 +12,7 @@ export function uretDroneExportProfil({
   theme = "muhur",
   lang = "tr",
   agentName = "Saray Emlak Gayrimenkul · Amasya",
-  agentPhone = "+90 358 000 00 00"
+  agentPhone = "(358) 212 25 05"
 } = {}) {
   const prof = ASPECT_PROFILES[aspect] || ASPECT_PROFILES["9:16"];
   const p = parcel || {

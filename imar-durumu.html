@@ -185,6 +185,29 @@
     const warn5403 = document.getElementById("warn-5403");
     const keosLink = document.getElementById("keos-link");
 
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(u, fallback = "https://keos.amasya.bel.tr/") {
+      const raw = String(u ?? "").trim();
+      if (!raw || /[\u0000-\u001F\u007F]/.test(raw) || raw.startsWith("//") || raw.startsWith("\\")) {
+        return fallback;
+      }
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return raw;
+        }
+      } catch {}
+      return fallback;
+    }
+
     PARCELS.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
@@ -203,7 +226,7 @@
       hmax.value = p.hmax || 12.5;
       dop.value = Math.round((p.dopOrani || 0) * 100);
       k5403.value = p.kanun5403 ? "1" : "0";
-      keosLink.href = p.keosUrl || "https://keos.amasya.bel.tr/";
+      keosLink.href = safeUrl(p.keosUrl, "https://keos.amasya.bel.tr/");
       calc();
     }
 
@@ -244,7 +267,7 @@
       document.getElementById("out-dop").textContent = `${s.dopKesintiM2.toLocaleString("tr-TR")} m²`;
       document.getElementById("out-daire").textContent = `${s.tahminiBagimsizBolum} Bağımsız Bölüm`;
       document.getElementById("out-kat").textContent = `${s.katAdedi} Kat · Ön 5m / Yan 3m / Arka 3m`;
-      warn5403.innerHTML = `<strong>Mevzuat Denetimi:</strong> ${d5403.mesaj} <br/><small>${s.dopUyari}</small>`;
+      warn5403.innerHTML = `<strong>Mevzuat Denetimi:</strong> ${esc(d5403.mesaj)} <br/><small>${esc(s.dopUyari)}</small>`;
 
       const wPx = Math.min(240, Math.max(96, Math.round(90 + payload.taks * 240)));
       const hPx = Math.min(140, Math.max(52, Math.round(36 + s.katAdedi * 16)));

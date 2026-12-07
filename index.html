@@ -67,10 +67,13 @@
           <h1>Parsel sorgulayın, arsanızı <span>videoyla</span> tanıtın</h1>
           <p class="hero-sub">İmar, riskler ve piyasa bilgisi tek yerde; Saray Emlak Gayrimenkul güvencesiyle drone uçurmadan sanal drone videosu ve 360° tur. Üyelik gerekmez.</p>
 
-          <form class="hero-search" id="hero-search-form">
-            <input type="text" id="hero-search-input" placeholder="Örn: Amasya Merkez 124/12 veya Çankaya" aria-label="İl, ilçe veya ada/parsel ara" />
-            <button type="submit" class="btn btn-accent">Ara</button>
-          </form>
+          <div class="hero-search-wrap">
+            <form class="hero-search" id="hero-search-form">
+              <input type="text" id="hero-search-input" placeholder="Örn: Amasya Merkez 124/12, 40.6539, 35.8331 veya Çankaya" aria-label="İl, ilçe, koordinat veya ada/parsel ara" aria-controls="hero-search-dropdown" autocomplete="off" />
+              <button type="submit" class="btn btn-accent">Ara</button>
+            </form>
+            <div id="hero-search-dropdown" class="hero-autocomplete" role="listbox" aria-label="Akıllı parsel önerileri" hidden></div>
+          </div>
 
           <a href="harita.html" class="hero-map-cta">
             <div>
