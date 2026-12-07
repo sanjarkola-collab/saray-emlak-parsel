@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gayrimenkul Hesaplama Araçları · Saray Emlak Gayrimenkul</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>Hesapla</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="araclar.html">İlan Araçları</a>
+        <a href="hesapla.html" class="active">Hesapla</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="belge-merkezi.html">Belge Merkezi</a>
+      </nav>
+      <div class="header-actions">
+        <a href="tel:+903582122505" class="btn btn-primary btn-sm">(358) 212 25 05</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita</a>
+      <a href="araclar.html">İlan Araçları</a>
+      <a href="hesapla.html">Hesaplama Araçları</a>
+      <a href="portfoy.html">Portföy</a>
+      <a href="belge-merkezi.html">Belge Merkezi</a>
+    </div>
+  </div>
+
+  <main class="container page-shell">
+    <span class="eyebrow">TAPU HARCI · KOMİSYON · KREDİ · ALAN DÖNÜŞTÜRÜCÜ</span>
+    <h1 style="margin:0 0 8px;font-size:32px;">Gayrimenkul Hesaplama Araçları</h1>
+    <p style="color:var(--ink-2);max-width:740px;margin:0 0 24px;">
+      Alım-satım öncesi tapu harcı, döner sermaye, emlak hizmet bedeli (Yetki Belge No: 0500073), kredi taksiti ve arsa/tarla alan birimlerini saniyeler içinde hesaplayın.
+    </p>
+
+    <div class="grid-2-resp" style="gap:20px;">
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Tapu Harcı &amp; Emlak Hizmet Bedeli</h2>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Satış Bedeli (₺)</label>
+          <input type="number" id="h-price" value="5000000" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+        </div>
+        <div id="h-tapu-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:6px;font-size:14px;"></div>
+      </section>
+
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Kredi Taksit Hesaplayıcı</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Kredi Tutarı (₺)</label>
+            <input type="number" id="k-amount" value="2500000" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Vade (Ay)</label>
+            <input type="number" id="k-months" value="60" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Aylık Faiz Oranı (%)</label>
+          <input type="number" step="0.05" id="k-rate" value="2.89" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+        </div>
+        <div id="k-out" style="background:var(--navy);color:#fff;border-radius:12px;padding:14px;display:grid;gap:6px;font-size:14px;"></div>
+      </section>
+
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Arsa / Tarla Alan Dönüştürücü</h2>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Metrekare (m²)</label>
+          <input type="number" id="u-m2" value="5400" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+        </div>
+        <div id="u-out" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+      </section>
+
+      <section class="card-dark" style="display:grid;gap:10px;align-content:center;">
+        <span class="eyebrow">SARAY EMLAK GAYRİMENKUL · YETKİ BELGE NO: 0500073</span>
+        <h2 style="margin:0;font-size:22px;">Tapu &amp; Ekspertiz Danışmanlığı</h2>
+        <p style="margin:0;color:rgba(255,255,255,0.82);font-size:14px;">Amasya Vergi Dairesi mükellefi · Şahıs Şirketi · Resmi yer gösterme ve satış sözleşmesi desteği.</p>
+        <div style="display:grid;gap:6px;font-size:14px;">
+          <div><b>Broker Zeki YILDIZELİ:</b> <a href="tel:+905469132371" style="color:#FFEDA0;">+90 546 913 23 71</a></div>
+          <div><b>Broker Kağan Sencer KÖKSAL:</b> <a href="tel:+905407800101" style="color:#FFEDA0;">+90 540 780 01 01</a></div>
+          <div><b>Ofis Sabit Hat:</b> <a href="tel:+903582122505" style="color:#FFEDA0;">(358) 212 25 05</a></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { formatTRY } from "./js/data/parcels.js";
+    import { initAsistan } from "./js/asistan.js";
+
+    initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
+    function calcTapu() {
+      const price = Number(document.getElementById("h-price").value) || 0;
+      const aliciHarc = price * 0.02;
+      const saticiHarc = price * 0.02;
+      const donerSermaye = 5800;
+      const komisyonTaraf = price * 0.02;
+      const komisyonKdv = komisyonTaraf * 0.20;
+      document.getElementById("h-tapu-out").innerHTML = `
+        <div>Alıcı Tapu Harcı (%2): <b>${formatTRY(aliciHarc)}</b></div>
+        <div>Satıcı Tapu Harcı (%2): <b>${formatTRY(saticiHarc)}</b></div>
+        <div>Toplam Tapu Harcı (%4) + Döner Sermaye (~5.800 ₺): <b>${formatTRY(aliciHarc + saticiHarc + donerSermaye)}</b></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:4px 0;"/>
+        <div>Yasal Emlak Hizmet Bedeli (Taraf Başı %2 + %20 KDV): <b>${formatTRY(komisyonTaraf + komisyonKdv)}</b></div>
+      `;
+    }
+
+    function calcKredi() {
+      const P = Number(document.getElementById("k-amount").value) || 0;
+      const n = Math.max(1, Number(document.getElementById("k-months").value) || 1);
+      const r = (Number(document.getElementById("k-rate").value) || 0) / 100;
+      const monthly = r > 0 ? (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : P / n;
+      const total = monthly * n;
+      document.getElementById("k-out").innerHTML = `
+        <div>Aylık Taksit: <strong style="font-size:22px;color:#FFEDA0;">${formatTRY(monthly)}</strong></div>
+        <div>Toplam Geri Ödeme: <b>${formatTRY(total)}</b></div>
+        <div>Toplam Faiz Maliyeti: <b>${formatTRY(Math.max(0, total - P))}</b></div>
+      `;
+    }
+
+    function calcUnits() {
+      const m2 = Number(document.getElementById("u-m2").value) || 0;
+      document.getElementById("u-out").innerHTML = `
+        <div class="kpi-box"><strong>${(m2 / 1000).toFixed(2)}</strong><span>Dönüm (Dekar)</span></div>
+        <div class="kpi-box"><strong>${(m2 / 100).toFixed(2)}</strong><span>Ar</span></div>
+        <div class="kpi-box"><strong>${(m2 / 10000).toFixed(3)}</strong><span>Hektar</span></div>
+      `;
+    }
+
+    document.getElementById("h-price").addEventListener("input", calcTapu);
+    ["k-amount", "k-months", "k-rate"].forEach((id) => document.getElementById(id).addEventListener("input", calcKredi));
+    document.getElementById("u-m2").addEventListener("input", calcUnits);
+    calcTapu();
+    calcKredi();
+    calcUnits();
+  </script>
+</body>
+</html>

@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>İlan Araçları · Açıklama, Görsel Oluşturucu &amp; Fiyat Kontrolü · Saray Emlak</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand-logo">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#14305A"/><path d="M7 22L16 8l9 14H7z" fill="#F08A3C"/><path d="M12 22v-6h8v6" fill="#FFFFFF"/></svg>
+        <span>Saray Emlak</span><small>İlan Araçları</small>
+      </a>
+      <nav class="main-nav" aria-label="Site">
+        <a href="harita.html">Harita</a>
+        <a href="imar-durumu.html">İmar Durumu</a>
+        <a href="fiyat-analizi.html">Fiyat Analizi</a>
+        <a href="araclar.html" class="active">İlan Araçları</a>
+        <a href="hesapla.html">Hesapla</a>
+        <a href="portfoy.html">Portföy</a>
+        <a href="drone.html">Drone Stüdyo</a>
+      </nav>
+      <div class="header-actions">
+        <a href="tel:+903582122505" class="btn btn-primary btn-sm">(358) 212 25 05</a>
+        <button type="button" class="menu-toggle" data-drawer-open>Menü</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div class="mobile-drawer-panel">
+      <strong style="margin-bottom:8px;color:var(--navy);">Saray Emlak Gayrimenkul</strong>
+      <a href="index.html">Ana Sayfa</a>
+      <a href="harita.html">3B Harita &amp; Parsel Sorgu</a>
+      <a href="araclar.html">İlan Araçları (Açıklama &amp; Görsel)</a>
+      <a href="hesapla.html">Hesaplama Araçları</a>
+      <a href="portfoy.html">Amasya Portföy &amp; CRM</a>
+      <a href="drone.html">Sanal Drone Stüdyo</a>
+      <a href="belge-merkezi.html">Belge Merkezi</a>
+    </div>
+  </div>
+
+  <main class="container page-shell">
+    <span class="eyebrow">PARSELX STÜDYO ARAÇLARI · YETKİ BELGE NO: 0500073</span>
+    <h1 style="margin:0 0 8px;font-size:32px;">İlan Açıklaması, Görsel Oluşturucu &amp; Fiyat Kontrolü</h1>
+    <p style="color:var(--ink-2);max-width:740px;margin:0 0 20px;">
+      Sahibinden, Hepsiemlak, Instagram ve WhatsApp için profesyonel ilan metni oluşturun, 1080×1080 / 1080×1920 markalı ilan görseli indirin ve ilandaki fiyatı bölge emsaliyle karşılaştırın.
+    </p>
+
+    <div class="tab-bar" style="margin-bottom:20px;">
+      <button type="button" class="tab-btn active" data-tab="tab-copy">1. İlan Açıklaması</button>
+      <button type="button" class="tab-btn" data-tab="tab-visual">2. İlan Görseli Oluşturucu (PNG)</button>
+      <button type="button" class="tab-btn" data-tab="tab-check">3. İlan Fiyat Kontrolü</button>
+    </div>
+
+    <!-- TAB 1: İlan Açıklaması -->
+    <section id="tab-copy" class="tab-panel">
+      <div class="grid-2-resp" style="align-items:start;">
+        <div class="card-surface" style="display:grid;gap:12px;">
+          <h2 style="margin:0;font-size:20px;">Portföy &amp; Broker Bilgisi</h2>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Kayıtlı Parsel Seç</label>
+            <select id="copy-parcel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Sorumlu Broker</label>
+            <select id="copy-broker" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Platform Tonu</label>
+            <select id="copy-platform" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="portal">Sahibinden / Hepsiemlak / Emlakjet</option>
+              <option value="instagram">Instagram Reels / Sosyal Medya</option>
+              <option value="whatsapp">WhatsApp Yatırımcı Özeti</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-gen-copy" class="btn btn-primary btn-sm">Metni Oluştur</button>
+            <button type="button" id="btn-ai-copy" class="btn btn-accent btn-sm">✦ AI ile Zenginleştir</button>
+          </div>
+        </div>
+
+        <div class="card-surface" style="display:grid;gap:12px;">
+          <h2 style="margin:0;font-size:20px;">Hazır İlan Metni</h2>
+          <textarea id="copy-output" rows="12" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line-2);font-size:13px;line-height:1.55;"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-copy-text" class="btn btn-primary btn-sm">Kopyala</button>
+            <a id="btn-wa-share" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">WhatsApp'ta Paylaş</a>
+          </div>
+          <small id="copy-status" style="color:var(--ok);font-weight:600;"></small>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: İlan Görseli Oluşturucu -->
+    <section id="tab-visual" class="tab-panel" style="display:none;">
+      <div class="grid-2-resp" style="align-items:start;">
+        <div class="card-surface" style="display:grid;gap:12px;">
+          <h2 style="margin:0;font-size:20px;">Markalı İlan Görseli Ayarları</h2>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel</label>
+            <select id="vis-parcel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Boyut Formatı</label>
+            <select id="vis-format" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="square">1080 × 1080 (Instagram / Sahibinden Kare)</option>
+              <option value="story">1080 × 1920 (Reels / Story Dikey)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Broker</label>
+            <select id="vis-broker" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Vitrin Başlığı</label>
+            <input type="text" id="vis-headline" value="FIRSAT YATIRIMLIK ARSA" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+          <button type="button" id="btn-dl-png" class="btn btn-accent">PNG Görseli İndir ↓</button>
+        </div>
+
+        <div class="card-dark" style="display:grid;place-items:center;">
+          <canvas id="vis-canvas" width="540" height="540" style="max-width:100%;border-radius:14px;border:1px solid rgba(255,255,255,0.2);"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: İlan Fiyat Kontrolü -->
+    <section id="tab-check" class="tab-panel" style="display:none;">
+      <div class="grid-2-resp" style="align-items:start;">
+        <div class="card-surface" style="display:grid;gap:12px;">
+          <h2 style="margin:0;font-size:20px;">İlandaki Fiyatı Emsalle Karşılaştır</h2>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Bölge Referansı</label>
+            <select id="chk-ref" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+          </div>
+          <div class="grid-2-resp" style="gap:10px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;color:var(--ink-3);">İlan Fiyatı (₺)</label>
+              <input type="number" id="chk-price" value="24500000" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Alan (m²)</label>
+              <input type="number" id="chk-m2" value="1420" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+            </div>
+          </div>
+          <button type="button" id="btn-run-check" class="btn btn-primary">Fiyatı Kontrol Et</button>
+        </div>
+
+        <div class="card-dark" id="chk-result" style="display:grid;gap:10px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { COMPANY } from "./js/company.js";
+    import { PARCELS, formatTRY } from "./js/data/parcels.js";
+    import { initAsistan } from "./js/asistan.js";
+
+    initAsistan();
+    const toggle = document.querySelector("[data-drawer-open]");
+    const drawer = document.getElementById("mobile-drawer");
+    if (toggle && drawer) {
+      toggle.addEventListener("click", () => drawer.classList.toggle("open"));
+      drawer.addEventListener("click", (e) => { if (e.target === drawer) drawer.classList.remove("open"); });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = p.id === btn.dataset.tab ? "block" : "none"));
+        if (btn.dataset.tab === "tab-visual") drawVisual();
+      });
+    });
+
+    const parcelSelects = ["copy-parcel", "vis-parcel", "chk-ref"].map((id) => document.getElementById(id));
+    PARCELS.forEach((p) => {
+      parcelSelects.forEach((sel) => {
+        const o = document.createElement("option");
+        o.value = p.id;
+        o.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} (${p.ada}/${p.parsel} · ${p.alanM2} m²)`;
+        sel.appendChild(o);
+      });
+    });
+
+    ["copy-broker", "vis-broker"].forEach((id) => {
+      const sel = document.getElementById(id);
+      COMPANY.brokers.forEach((b) => {
+        const o = document.createElement("option");
+        o.value = b.id;
+        o.textContent = `${b.ad} (${b.tel})`;
+        sel.appendChild(o);
+      });
+    });
+
+    function generateCopy() {
+      const p = PARCELS.find((x) => x.id === document.getElementById("copy-parcel").value) || PARCELS[0];
+      const b = COMPANY.brokers.find((x) => x.id === document.getElementById("copy-broker").value) || COMPANY.brokers[0];
+      const plat = document.getElementById("copy-platform").value;
+      const out = document.getElementById("copy-output");
+
+      let text = "";
+      if (plat === "instagram") {
+        text = `📍 ${p.il.toUpperCase()} / ${p.ilce.toUpperCase()} — ${p.mahalle.toUpperCase()}\n` +
+          `📐 ${p.alanM2.toLocaleString("tr-TR")} m² · Ada ${p.ada} / Parsel ${p.parsel}\n` +
+          `🏗️ ${p.imarDurumu} (TAKS ${p.taks} / KAKS ${p.kaks})\n` +
+          `💰 Değerleme: ${formatTRY(p.tasinmazDeger)}\n\n` +
+          `${p.ozet}\n\n` +
+          `🏢 ${COMPANY.marka} | Yetki Belge No: ${COMPANY.yetkiBelgeNo}\n` +
+          `👤 ${b.ad}: ${b.tel}\n☎️ Ofis: ${COMPANY.ofisTel}\n#amasya #arsa #gayrimenkul #sarayemlak`;
+      } else if (plat === "whatsapp") {
+        text = `*${COMPANY.marka}* Portföy Özeti\n` +
+          `Konum: ${p.il} / ${p.ilce} - ${p.mahalle} (${p.ada}/${p.parsel})\n` +
+          `Alan: ${p.alanM2.toLocaleString("tr-TR")} m² | İmar: ${p.imarDurumu}\n` +
+          `Fiyat: ${formatTRY(p.tasinmazDeger)} (Bölge emsal: ${p.emsalBand})\n` +
+          `Yetki Belge No: ${COMPANY.yetkiBelgeNo}\n` +
+          `İletişim: ${b.ad} — ${b.tel}`;
+      } else {
+        text = `BAŞLIK: ${COMPANY.marka.toUpperCase()}'TAN ${p.il.toUpperCase()} ${p.ilce.toUpperCase()} ${p.mahalle.toUpperCase()}'DE ${p.alanM2.toLocaleString("tr-TR")} M² ${p.nitelik.toUpperCase()}\n\n` +
+          `• Ada / Parsel: ${p.ada} / ${p.parsel}\n` +
+          `• Tapu Alanı: ${p.alanM2.toLocaleString("tr-TR")} m² (Yol Cephesi: ${p.yolCephesiM} m, Eğim: %${p.egimYuzde})\n` +
+          `• İmar Durumu: ${p.imarDurumu} (TAKS: ${p.taks} | KAKS: ${p.kaks})\n` +
+          `• Fiyat / Emsal: ${formatTRY(p.tasinmazDeger)} (Bölge Medyan: ${p.emsalBand})\n\n` +
+          `Açıklama: ${p.ozet}\n\n` +
+          `Taşınmaz Ticareti Yetki Belge No: ${COMPANY.yetkiBelgeNo} (${COMPANY.vergiDairesi})\n` +
+          `Detaylı Bilgi ve Yer Gösterme İçin:\n` +
+          `${b.ad}: ${b.tel}\n` +
+          `Ofis Sabit Hat: ${COMPANY.ofisTel}`;
+      }
+      out.value = text;
+      document.getElementById("btn-wa-share").href = `https://wa.me/${b.wa}?text=${encodeURIComponent(text)}`;
+    }
+
+    document.getElementById("btn-gen-copy").addEventListener("click", generateCopy);
+    document.getElementById("copy-parcel").addEventListener("change", generateCopy);
+    document.getElementById("copy-broker").addEventListener("change", generateCopy);
+    document.getElementById("copy-platform").addEventListener("change", generateCopy);
+
+    document.getElementById("btn-copy-text").addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(document.getElementById("copy-output").value);
+      document.getElementById("copy-status").textContent = "✓ İlan metni panoya kopyalandı.";
+    });
+
+    document.getElementById("btn-ai-copy").addEventListener("click", async () => {
+      const p = PARCELS.find((x) => x.id === document.getElementById("copy-parcel").value) || PARCELS[0];
+      const b = COMPANY.brokers.find((x) => x.id === document.getElementById("copy-broker").value) || COMPANY.brokers[0];
+      const st = document.getElementById("copy-status");
+      st.textContent = "AI ile metin zenginleştiriliyor...";
+      try {
+        const res = await fetch("/api/asistan/sor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            soru: `${COMPANY.marka} (Yetki Belge No: ${COMPANY.yetkiBelgeNo}, ${b.ad} ${b.tel}) adına ${p.il} ${p.ilce} ${p.mahalle} ${p.ada}/${p.parsel} (${p.alanM2} m², ${p.imarDurumu}, ${formatTRY(p.tasinmazDeger)}) için ikna edici, kurumsal Türkçe ilan açıklaması yaz.`
+          })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          if (d.yanit) document.getElementById("copy-output").value = d.yanit;
+          st.textContent = `✓ ${d.provider} ile metin oluşturuldu.`;
+          return;
+        }
+      } catch {}
+      generateCopy();
+      st.textContent = "✓ Yerel şablon ile metin güncellendi.";
+    });
+
+    const canvas = document.getElementById("vis-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function drawVisual() {
+      const p = PARCELS.find((x) => x.id === document.getElementById("vis-parcel").value) || PARCELS[0];
+      const b = COMPANY.brokers.find((x) => x.id === document.getElementById("vis-broker").value) || COMPANY.brokers[0];
+      const fmt = document.getElementById("vis-format").value;
+      const head = document.getElementById("vis-headline").value.trim() || "FIRSAT YATIRIMLIK ARSA";
+
+      canvas.width = 540;
+      canvas.height = fmt === "story" ? 960 : 540;
+      const w = canvas.width, h = canvas.height;
+
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#0D1D38");
+      grad.addColorStop(1, "#1B3B6F");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "#F08A3C";
+      ctx.fillRect(28, 28, 180, 34);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("SARAY EMLAK", 42, 50);
+
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(`Yetki Belge No: ${COMPANY.yetkiBelgeNo}`, w - 195, 50);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(head.slice(0, 32), 28, 102);
+      ctx.fillStyle = "#FFEDA0";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(`${p.il} / ${p.ilce} · ${p.mahalle} (${p.ada}/${p.parsel})`, 28, 132);
+
+      const cy = h * 0.45;
+      ctx.save();
+      ctx.translate(w / 2, cy);
+      ctx.beginPath();
+      ctx.moveTo(-110, -55);
+      ctx.lineTo(100, -78);
+      ctx.lineTo(125, 65);
+      ctx.lineTo(-85, 82);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(227, 26, 28, 0.48)";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#FFEDA0";
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(255,255,255,0.96)";
+      ctx.fillRect(24, h - 156, w - 48, 132);
+      ctx.fillStyle = "#14305A";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText(`${p.alanM2.toLocaleString("tr-TR")} m²  ·  ${formatTRY(p.tasinmazDeger)}`, 40, h - 118);
+      ctx.fillStyle = "#3E4C66";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(`${p.imarDurumu} · TAKS ${p.taks} / KAKS ${p.kaks}`, 40, h - 90);
+      ctx.fillStyle = "#F08A3C";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`${b.ad}  ·  ${b.tel}`, 40, h - 56);
+      ctx.fillStyle = "#5B6880";
+      ctx.font = "12px sans-serif";
+      ctx.fillText(`Ofis: ${COMPANY.ofisTel} · ${COMPANY.vergiDairesi}`, 40, h - 36);
+    }
+
+    ["vis-parcel", "vis-format", "vis-broker", "vis-headline"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", drawVisual);
+      document.getElementById(id).addEventListener("change", drawVisual);
+    });
+
+    document.getElementById("btn-dl-png").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.download = `saray-emlak-ilan-${Date.now()}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    });
+
+    function runCheck() {
+      const ref = PARCELS.find((x) => x.id === document.getElementById("chk-ref").value) || PARCELS[0];
+      const price = Number(document.getElementById("chk-price").value) || 0;
+      const m2 = Math.max(1, Number(document.getElementById("chk-m2").value) || 1);
+      const unit = Math.round(price / m2);
+      const diffPct = Number((((unit - ref.fiyatM2) / ref.fiyatM2) * 100).toFixed(1));
+      const badge = diffPct <= -8 ? "FIRSAT (Emsal Altı)" : diffPct >= 12 ? "YÜKSEK (Pazarlık Paylı)" : "PİYASA DEĞERİNDE";
+      const badgeColor = diffPct <= -8 ? "#1FA37F" : diffPct >= 12 ? "#F08A3C" : "#FFEDA0";
+
+      document.getElementById("chk-result").innerHTML = `
+        <span class="eyebrow">EMSAL KARŞILAŞTIRMA SONUCU</span>
+        <strong style="font-size:26px;color:${badgeColor};">${badge}</strong>
+        <div style="font-size:15px;">İlan Birim Fiyatı: <b>${unit.toLocaleString("tr-TR")} TL/m²</b></div>
+        <div style="font-size:14px;color:rgba(255,255,255,0.82);">Bölge Referans Medyanı (${ref.il}/${ref.ilce}): <b>${ref.fiyatM2.toLocaleString("tr-TR")} TL/m²</b> (Fark: ${diffPct > 0 ? "+" : ""}%${diffPct})</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.72);margin-top:6px;">Detaylı ekspertiz için: Broker Zeki YILDIZELİ (+90 546 913 23 71) · Broker Kağan Sencer KÖKSAL (+90 540 780 01 01)</div>
+      `;
+    }
+
+    document.getElementById("btn-run-check").addEventListener("click", runCheck);
+    generateCopy();
+    drawVisual();
+    runCheck();
+  </script>
+</body>
+</html>
