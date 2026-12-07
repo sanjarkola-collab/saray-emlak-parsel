@@ -16,6 +16,14 @@ import { hesaplaImarVeMevzuat } from "./modules/imar-mimari.mjs";
 import { analizIqrEmsal, getEvdsMakroGostergeler, listIhaleler } from "./modules/piyasa-ihale.mjs";
 import { eslestirMusteriPortfoy, olusturEkspertizKarnesi, ekspertizToCsv } from "./modules/crm-belge.mjs";
 import { uretDroneExportProfil } from "./modules/drone-medya.mjs";
+import {
+  fetchTkgmIller,
+  fetchTkgmIlceler,
+  fetchTkgmMahalleler,
+  fetchTkgmParselByCoord,
+  fetchTkgmParselByAdaParsel,
+  geocodeTurkey
+} from "./modules/tkgm-live.mjs";
 import { AMASYA_ILCELER, TURKIYE_ILLER, TURKIYE_OZET } from "../js/data/turkiye-81.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -261,6 +269,56 @@ const server = http.createServer(async (req, res) => {
         amasyaIlceler: AMASYA_ILCELER,
         iller: filtered
       });
+    }
+
+    // 13. Canlı TKGM MEGSİS v3.1 İdari Yapı & Parsel Sorgulama + Geocode
+    if (req.method === "GET" && urlPath === "/api/tkgm/iller") {
+      const iller = await fetchTkgmIller();
+      return sendJson(res, 200, { toplam: iller.length, iller });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/tkgm/ilceler") {
+      const ilId = qp.get("ilId") || "";
+      if (!ilId.trim()) return sendJson(res, 400, { error: "ilId parametresi zorunludur." });
+      const ilceler = await fetchTkgmIlceler(ilId);
+      return sendJson(res, 200, { ilId, toplam: ilceler.length, ilceler });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/tkgm/mahalleler") {
+      const ilceId = qp.get("ilceId") || "";
+      if (!ilceId.trim()) return sendJson(res, 400, { error: "ilceId parametresi zorunludur." });
+      const mahalleler = await fetchTkgmMahalleler(ilceId);
+      return sendJson(res, 200, { ilceId, toplam: mahalleler.length, mahalleler });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/tkgm/parsel/koordinat") {
+      const lat = Number(qp.get("lat"));
+      const lon = Number(qp.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 34 || lat > 43 || lon < 25 || lon > 46) {
+        return sendJson(res, 400, { error: "Geçersiz Türkiye koordinatı (lat: 34..43, lon: 25..46)." });
+      }
+      const parsel = await fetchTkgmParselByCoord(lat, lon);
+      if (!parsel) return sendJson(res, 404, { error: "Bu koordinatta kayıtlı parsel bulunamadı." });
+      return sendJson(res, 200, parsel);
+    }
+
+    if (req.method === "GET" && urlPath === "/api/tkgm/parsel/ada") {
+      const mahalleId = (qp.get("mahalleId") || "").trim();
+      const ada = (qp.get("ada") || "").trim();
+      const parselNo = (qp.get("parsel") || "").trim();
+      if (!mahalleId || !ada || !parselNo) {
+        return sendJson(res, 400, { error: "mahalleId, ada ve parsel parametreleri zorunludur." });
+      }
+      const parsel = await fetchTkgmParselByAdaParsel(mahalleId, ada, parselNo);
+      if (!parsel) return sendJson(res, 404, { error: "Belirtilen ada/parsel TKGM kaydında bulunamadı." });
+      return sendJson(res, 200, parsel);
+    }
+
+    if (req.method === "GET" && urlPath === "/api/geocode") {
+      const q = (qp.get("q") || "").trim();
+      if (!q) return sendJson(res, 400, { error: "q parametresi zorunludur." });
+      const results = await geocodeTurkey(q);
+      return sendJson(res, 200, { toplam: results.length, results });
     }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;
