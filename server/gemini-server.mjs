@@ -24,6 +24,14 @@ import {
   fetchTkgmParselByAdaParsel,
   geocodeTurkey
 } from "./modules/tkgm-live.mjs";
+import {
+  getVectorTile,
+  getPostgisStatus,
+  queryPostgisPoint,
+  queryPostgisAdmin,
+  upsertPostgisParcel
+} from "./modules/postgis-mvt.mjs";
+import { enrichWithKeosImar } from "./modules/keos-live.mjs";
 import { AMASYA_ILCELER, TURKIYE_ILLER, TURKIYE_OZET } from "../js/data/turkiye-81.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -311,7 +319,9 @@ const server = http.createServer(async (req, res) => {
       }
       const parsel = await fetchTkgmParselByCoord(lat, lon);
       if (!parsel) return sendJson(res, 404, { error: "Bu koordinatta kayıtlı parsel bulunamadı." });
-      return sendJson(res, 200, parsel);
+      const enriched = await enrichWithKeosImar(parsel);
+      upsertPostgisParcel(enriched).catch(() => {});
+      return sendJson(res, 200, enriched);
     }
 
     if (req.method === "GET" && urlPath === "/api/tkgm/parsel/ada") {
@@ -323,7 +333,9 @@ const server = http.createServer(async (req, res) => {
       }
       const parsel = await fetchTkgmParselByAdaParsel(mahalleId, ada, parselNo);
       if (!parsel) return sendJson(res, 404, { error: "Belirtilen ada/parsel TKGM kaydında bulunamadı." });
-      return sendJson(res, 200, parsel);
+      const enriched = await enrichWithKeosImar(parsel);
+      upsertPostgisParcel(enriched).catch(() => {});
+      return sendJson(res, 200, enriched);
     }
 
     if (req.method === "GET" && urlPath === "/api/geocode") {
@@ -331,6 +343,144 @@ const server = http.createServer(async (req, res) => {
       if (!q) return sendJson(res, 400, { error: "q parametresi zorunludur." });
       const results = await geocodeTurkey(q);
       return sendJson(res, 200, { toplam: results.length, results });
+    }
+
+    // 14. PostGIS MVT Vector Tiles (/api/tiles/:z/:x/:y[.pbf])
+    if (req.method === "GET" && urlPath.startsWith("/api/tiles/")) {
+      const parts = urlPath.replace("/api/tiles/", "").replace(/\.pbf$/i, "").split("/");
+      if (parts.length === 3) {
+        const z = Number(parts[0]);
+        const x = Number(parts[1]);
+        const y = Number(parts[2]);
+        const buf = await getVectorTile(z, x, y);
+        if (!buf) {
+          res.writeHead(204, { "Cache-Control": "public, max-age=300" });
+          res.end();
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": "application/vnd.mapbox-vector-tile",
+          "Cache-Control": "public, max-age=3600"
+        });
+        res.end(buf);
+        return;
+      }
+    }
+
+    // 15. Unified Cache-First Spatial & Cascading API (/api/parcels)
+    if (req.method === "GET" && urlPath === "/api/parcels") {
+      const mode = qp.get("mode") || "";
+      const pgStatus = await getPostgisStatus();
+
+      if (mode === "cascade") {
+        const all = listAllParcels({});
+        const il = (qp.get("il") || "").trim();
+        const ilce = (qp.get("ilce") || "").trim();
+        const mahalle = (qp.get("mahalle") || "").trim();
+        const ada = (qp.get("ada") || "").trim();
+        const filtered = all.filter(
+          (p) =>
+            (!il || p.il === il) &&
+            (!ilce || p.ilce === ilce) &&
+            (!mahalle || p.mahalle === mahalle) &&
+            (!ada || p.ada === ada)
+        );
+        return sendJson(res, 200, {
+          storageMode: pgStatus.mode,
+          iller: [...new Set(all.map((p) => p.il))],
+          ilceler: [...new Set(filtered.map((p) => p.ilce))],
+          mahalleler: [...new Set(filtered.map((p) => p.mahalle))],
+          adalar: [...new Set(filtered.map((p) => p.ada))],
+          parseller: [...new Set(filtered.map((p) => p.parsel))]
+        });
+      }
+
+      const lat = qp.has("lat") ? Number(qp.get("lat")) : NaN;
+      const lng = qp.has("lng") ? Number(qp.get("lng")) : qp.has("lon") ? Number(qp.get("lon")) : NaN;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        const pgHits = await queryPostgisPoint(lat, lng);
+        if (pgHits.length) {
+          return sendJson(res, 200, {
+            type: "FeatureCollection",
+            storageMode: "postgis",
+            features: pgHits.map((r) => ({ type: "Feature", id: r.id, properties: r, geometry: r.geometry }))
+          });
+        }
+        const live = await fetchTkgmParselByCoord(lat, lng);
+        if (live) {
+          const enriched = await enrichWithKeosImar(live);
+          upsertPostgisParcel(enriched).catch(() => {});
+          return sendJson(res, 200, {
+            type: "FeatureCollection",
+            storageMode: pgStatus.mode,
+            parcel: enriched,
+            features: [
+              {
+                type: "Feature",
+                id: enriched.id,
+                properties: enriched,
+                geometry: { type: "Polygon", coordinates: [enriched.polygon] }
+              }
+            ]
+          });
+        }
+        return sendJson(res, 200, { type: "FeatureCollection", storageMode: pgStatus.mode, features: [] });
+      }
+
+      const il = qp.get("il") || "";
+      const ilce = qp.get("ilce") || "";
+      const mahalle = qp.get("mahalle") || "";
+      const ada = qp.get("ada") || "";
+      const parselNo = qp.get("parsel") || "";
+      const zeminRef = qp.get("zeminRef") || "";
+
+      const pgAdmin = await queryPostgisAdmin({ il, ilce, mahalle, ada, parsel: parselNo, zeminRef });
+      if (pgAdmin.length) {
+        return sendJson(res, 200, {
+          type: "FeatureCollection",
+          storageMode: "postgis",
+          features: pgAdmin.map((r) => ({ type: "Feature", id: r.id, properties: r, geometry: r.geometry }))
+        });
+      }
+
+      const localHits = listAllParcels({ il, ilce, q: zeminRef || mahalle || ada }).filter(
+        (p) => (!mahalle || p.mahalle === mahalle) && (!ada || p.ada === ada) && (!parselNo || p.parsel === parselNo)
+      );
+      const features = await Promise.all(
+        localHits.map(async (p) => {
+          const enriched = await enrichWithKeosImar(p);
+          return {
+            type: "Feature",
+            id: enriched.id,
+            properties: enriched,
+            geometry: { type: "Polygon", coordinates: [enriched.polygon] }
+          };
+        })
+      );
+      return sendJson(res, 200, { type: "FeatureCollection", storageMode: pgStatus.mode, features });
+    }
+
+    // 16. Amasya KEOS & Municipal e-İmar Endpoint
+    if (req.method === "GET" && urlPath === "/api/keos/imar") {
+      const sample = {
+        il: qp.get("il") || "Amasya",
+        ilce: qp.get("ilce") || "Merkez",
+        mahalle: qp.get("mahalle") || "Hacı İlyas",
+        ada: qp.get("ada") || "124",
+        parsel: qp.get("parsel") || "12",
+        alanM2: Number(qp.get("alanM2") || 1420),
+        nitelik: qp.get("nitelik") || "Arsa",
+        kanun5403: /tarla|bağ|bahçe|tarım/i.test(qp.get("nitelik") || "")
+      };
+      const enriched = await enrichWithKeosImar(sample);
+      const imar = hesaplaImarVeMevzuat({
+        alanM2: enriched.alanM2,
+        taks: enriched.taks,
+        kaks: enriched.kaks,
+        hmax: enriched.hmax,
+        kanun5403: enriched.kanun5403
+      });
+      return sendJson(res, 200, { ...enriched, imarAnalizi: imar });
     }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;

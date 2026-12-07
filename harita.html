@@ -90,6 +90,11 @@
 
         <div id="query-status" style="display:none;font-size:12px;padding:8px 10px;border-radius:10px;margin-bottom:10px;background:var(--info-bg);color:var(--info);font-weight:600;"></div>
 
+        <div class="seg-tabs" id="search-mode-tabs" style="display:flex;margin-bottom:10px;">
+          <button type="button" class="seg-tab active" data-smode="admin" style="flex:1;">İdari Sorgu</button>
+          <button type="button" class="seg-tab" data-smode="coord" style="flex:1;">Koordinat / Zemin</button>
+        </div>
+
         <form id="parcel-find-form">
           <div class="form-grid-2">
             <div class="field">
@@ -118,6 +123,24 @@
           <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">TKGM'den Parseli Bul</button>
         </form>
 
+        <form id="coord-find-form" style="display:none;">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="inp-lat">Enlem (Lat)</label>
+              <input type="number" step="0.000001" id="inp-lat" placeholder="40.653900" value="40.6539" />
+            </div>
+            <div class="field">
+              <label for="inp-lon">Boylam (Lon)</label>
+              <input type="number" step="0.000001" id="inp-lon" placeholder="35.833100" value="35.8331" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="inp-zemin">veya Zemin Referans No</label>
+            <input type="text" id="inp-zemin" placeholder="Örn: ZM-05-124-12" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">Koordinat / Zemin Sorgula</button>
+        </form>
+
         <div id="panel-body" style="display:none;"></div>
 
         <div class="layer-drawer" id="layer-drawer" style="display:none;">
@@ -129,11 +152,12 @@
     </div>
 
     <div class="map-right-tools">
-      <button type="button" class="tool-btn" id="btn-locate" title="Amasya Merkeze Odaklan">⌖</button>
+      <button type="button" class="tool-btn" id="btn-gps" title="Konumumu Bul">📍</button>
+      <button type="button" class="tool-btn" id="btn-locate" title="Parsele Odaklan">⌖</button>
       <button type="button" class="tool-btn" id="btn-zoom-in" title="Yakınlaştır">+</button>
       <button type="button" class="tool-btn" id="btn-zoom-out" title="Uzaklaştır">−</button>
       <button type="button" class="tool-btn active-3d" id="btn-3d" title="3B Açı">3B</button>
-      <button type="button" class="basemap-btn" id="btn-basemap" title="Altlık Değiştir">Uydu</button>
+      <button type="button" class="basemap-btn" id="btn-basemap" title="Altlık Değiştir (Uydu/Hibrit/Harita/Gece)">Uydu</button>
     </div>
   </main>
 

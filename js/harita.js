@@ -55,7 +55,7 @@ function parcelToKml(p) {
     <name>${esc(title)}</name>
     <Placemark>
       <name>${esc(title)}</name>
-      <description>${esc(`${p.alanM2} m² · ${p.nitelik} · Saray Emlak Gayrimenkul`)}</description>
+      <description>${esc(`${p.alanM2} m² · ${p.nitelik} · Saray Emlak Gayrimenkul (Yetki: 0500073)`)}</description>
       <Style><LineStyle><color>ff00daff</color><width>3</width></LineStyle><PolyStyle><color>661c1ae3</color></PolyStyle></Style>
       <Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon>
     </Placemark>
@@ -81,6 +81,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const adaInput = document.getElementById("inp-ada");
   const parselInput = document.getElementById("inp-parsel");
   const findForm = document.getElementById("parcel-find-form");
+  const coordForm = document.getElementById("coord-find-form");
+  const modeTabs = document.getElementById("search-mode-tabs");
   const topSearchForm = document.getElementById("top-search-form");
   const topSearchInput = document.getElementById("top-search-input");
   const panelBody = document.getElementById("panel-body");
@@ -93,6 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnZoomIn = document.getElementById("btn-zoom-in");
   const btnZoomOut = document.getElementById("btn-zoom-out");
   const btnLocate = document.getElementById("btn-locate");
+  const btnGps = document.getElementById("btn-gps");
   const btnScopeToggle = document.getElementById("btn-scope-toggle");
   const pillLayers = document.getElementById("pill-layers");
   const layerDrawer = document.getElementById("layer-drawer");
@@ -103,7 +106,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnMeasureClear = document.getElementById("btn-measure-clear");
 
   let is3D = true;
-  let isSatellite = true;
+  let basemapIndex = 0; // 0: Uydu, 1: Hibrit, 2: Harita, 3: Gece
+  const basemapLabels = ["Uydu", "Hibrit", "Harita", "Gece"];
+  let activeSearchMode = "admin";
   let isTurkeyScope = false;
   let clickQueryEnabled = true;
   let measureMode = false;
@@ -130,6 +135,27 @@ document.addEventListener("DOMContentLoaded", () => {
     statusEl.textContent = msg;
     statusEl.style.display = "block";
   }
+
+  function showSearchForms(show) {
+    if (!show) {
+      findForm.style.display = "none";
+      coordForm.style.display = "none";
+      modeTabs.style.display = "none";
+      return;
+    }
+    modeTabs.style.display = "flex";
+    findForm.style.display = activeSearchMode === "admin" ? "block" : "none";
+    coordForm.style.display = activeSearchMode === "coord" ? "block" : "none";
+  }
+
+  modeTabs?.querySelectorAll("[data-smode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      modeTabs.querySelectorAll("[data-smode]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeSearchMode = btn.dataset.smode;
+      showSearchForms(true);
+    });
+  });
 
   async function loadIller() {
     ilSel.innerHTML = '<option value="">İl seçin</option>';
@@ -194,9 +220,7 @@ document.addEventListener("DOMContentLoaded", () => {
           });
           return;
         }
-      } catch {
-        // fallback below
-      }
+      } catch {}
     }
 
     ilceSel.innerHTML = '<option value="">İlçe seçin</option>';
@@ -233,9 +257,7 @@ document.addEventListener("DOMContentLoaded", () => {
           });
           return;
         }
-      } catch {
-        // fallback below
-      }
+      } catch {}
     }
 
     mahSel.innerHTML = '<option value="">Mahalle seçin</option>';
@@ -281,19 +303,41 @@ document.addEventListener("DOMContentLoaded", () => {
           maxzoom: 17,
           attribution: "Esri World Imagery"
         },
-        osm: {
+        labels: {
           type: "raster",
-          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+          tiles: ["https://basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}.png"],
+          tileSize: 256
+        },
+        light: {
+          type: "raster",
+          tiles: ["https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"],
           tileSize: 256,
-          attribution: "© OpenStreetMap"
+          attribution: "© CARTO / OpenStreetMap"
+        },
+        dark: {
+          type: "raster",
+          tiles: ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+          tileSize: 256,
+          attribution: "© CARTO Dark"
         }
       },
       layers: [
         { id: "layer-esri", type: "raster", source: "esri", layout: { visibility: "visible" } },
-        { id: "layer-osm", type: "raster", source: "osm", layout: { visibility: "none" } }
+        { id: "layer-light", type: "raster", source: "light", layout: { visibility: "none" } },
+        { id: "layer-dark", type: "raster", source: "dark", layout: { visibility: "none" } },
+        { id: "layer-labels", type: "raster", source: "labels", layout: { visibility: "none" } }
       ]
     }
   });
+
+  function applyBasemap(idx) {
+    basemapIndex = idx % 4;
+    btnBasemap.textContent = basemapLabels[basemapIndex];
+    map.setLayoutProperty("layer-esri", "visibility", basemapIndex === 0 || basemapIndex === 1 ? "visible" : "none");
+    map.setLayoutProperty("layer-labels", "visibility", basemapIndex === 1 ? "visible" : "none");
+    map.setLayoutProperty("layer-light", "visibility", basemapIndex === 2 ? "visible" : "none");
+    map.setLayoutProperty("layer-dark", "visibility", basemapIndex === 3 ? "visible" : "none");
+  }
 
   function buildGeoJSON() {
     return {
@@ -335,15 +379,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const src = map.getSource("measure-src");
     if (!src) return;
     const features = [];
-    if (measurePoints.length >= 2) {
-      features.push({ type: "Feature", geometry: { type: "LineString", coordinates: measurePoints } });
-    }
-    if (measurePoints.length >= 3) {
-      features.push({
-        type: "Feature",
-        geometry: { type: "Polygon", coordinates: [[...measurePoints, measurePoints[0]]] }
-      });
-    }
+    if (measurePoints.length >= 2) features.push({ type: "Feature", geometry: { type: "LineString", coordinates: measurePoints } });
+    if (measurePoints.length >= 3) features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...measurePoints, measurePoints[0]]] } });
     src.setData({ type: "FeatureCollection", features });
 
     if (measurePoints.length < 2) {
@@ -351,12 +388,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     let dist = 0;
-    for (let i = 0; i < measurePoints.length - 1; i++) {
-      dist += haversineM(measurePoints[i], measurePoints[i + 1]);
-    }
+    for (let i = 0; i < measurePoints.length - 1; i++) dist += haversineM(measurePoints[i], measurePoints[i + 1]);
     const area = polygonAreaM2(measurePoints);
-    measureOutput.innerHTML = `<b>Toplam Mesafe:</b> ${Math.round(dist).toLocaleString("tr-TR")} m` +
-      (area > 0 ? ` · <b>Poligon Alanı:</b> ${area.toLocaleString("tr-TR")} m²` : "");
+    const donum = (area / 1000).toFixed(2);
+    measureOutput.innerHTML = `<b>Mesafe:</b> ${Math.round(dist).toLocaleString("tr-TR")} m` +
+      (area > 0 ? ` · <b>Alan:</b> ${area.toLocaleString("tr-TR")} m² (${donum} dönüm)` : "");
   }
 
   function renderParcelKarne(enriched) {
@@ -364,7 +400,12 @@ document.addEventListener("DOMContentLoaded", () => {
     queriedMap.set(enriched.id, enriched);
     highlightLiveParcel(enriched);
 
-    findForm.style.display = "none";
+    if (enriched.center?.length === 2) {
+      const nextUrl = `${window.location.pathname}?lat=${enriched.center[1].toFixed(6)}&lon=${enriched.center[0].toFixed(6)}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
+
+    showSearchForms(false);
     panelBody.style.display = "block";
     btnBackSearch.style.display = "inline-flex";
     panelTitle.textContent = `${enriched.il} / ${enriched.ilce} · ${enriched.ada}/${enriched.parsel}`;
@@ -382,44 +423,81 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `<span style="display:inline-block;background:var(--ok-bg);color:var(--ok);font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:6px;">● TKGM MEGSİS Canlı</span>`
       : `<span style="display:inline-block;background:var(--info-bg);color:var(--info);font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-bottom:6px;">● Vitrin Parseli</span>`;
 
-    const extraMeta = [
-      enriched.mevkii ? `Mevkii: ${enriched.mevkii}` : "",
-      enriched.pafta ? `Pafta: ${enriched.pafta}` : "",
-      enriched.cevreM ? `Çevre: ${enriched.cevreM} m` : ""
-    ].filter(Boolean).join(" · ");
-
+    const skor = Number(enriched.yatirimSkoru || enriched.keos?.yatirimSkoru || 78);
+    const keosUrl = enriched.keos?.keosUrl || enriched.keosUrl || "https://keos.amasya.bel.tr/imardurumu/";
+    const alan = Number(enriched.alanM2 || 0);
+    const donum = (alan / 1000).toFixed(2);
     const gmapsUrl = `https://www.google.com/maps?q=${enriched.center[1]},${enriched.center[0]}`;
 
     panelBody.innerHTML = `
-      ${sourceBadge}
-      <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">${esc(enriched.mahalle)} Mah. · ${esc(enriched.nitelik)}</div>
-      ${extraMeta ? `<div style="font-size:11px;color:var(--ink-3);margin-bottom:8px;">${esc(extraMeta)}</div>` : ""}
-      <div class="kpi-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-        <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${Number(enriched.alanM2 || 0).toLocaleString("tr-TR")} m²</strong><span>Tapu Alanı</span></div>
-        <div class="kpi-box" style="padding:10px;"><strong style="font-size:16px;">${formatTRY(enriched.tasinmazDeger || 0)}</strong><span>Tahmini Değer</span></div>
-        <div class="kpi-box" style="padding:10px;"><strong style="font-size:14px;">TAKS ${esc(enriched.taks)} / KAKS ${esc(enriched.kaks)}</strong><span>${esc(enriched.imarDurumu)}</span></div>
-        <div class="kpi-box" style="padding:10px;"><strong style="font-size:14px;">${esc(enriched.depremRiski)}</strong><span>Fay: ${esc(enriched.fayMesafesiKm)} km</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        ${sourceBadge}
+        <span style="font-size:11px;font-weight:800;color:var(--navy);">Yatırım Skoru: ${skor}/100</span>
       </div>
+      <div style="height:6px;background:var(--s2);border-radius:99px;overflow:hidden;margin-bottom:8px;">
+        <div style="height:100%;width:${skor}%;background:linear-gradient(90deg,#F08A3C,#11795F);"></div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">${esc(enriched.mahalle)} Mah. · ${esc(enriched.nitelik)}${enriched.pafta ? ` · Pafta: ${esc(enriched.pafta)}` : ""}</div>
+
+      <div class="kpi-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div class="kpi-box" style="padding:10px;"><strong style="font-size:15px;">${alan.toLocaleString("tr-TR")} m²</strong><span>${donum} Dönüm</span></div>
+        <div class="kpi-box" style="padding:10px;"><strong style="font-size:15px;">${formatTRY(enriched.tasinmazDeger || 0)}</strong><span>Tahmini Değer</span></div>
+      </div>
+
       <div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;">
-        <strong style="display:block;color:var(--navy);margin-bottom:3px;">Rakım &amp; Eğim Profili</strong>
-        <span>${elevText}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="color:var(--navy);">KEOS İmar Simülasyonu</strong>
+          <a href="${esc(keosUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--hot-yazi);font-weight:700;">KEOS ↗</a>
+        </div>
+        <div style="margin-bottom:6px;color:var(--ink-2);">${esc(enriched.imarDurumu)}</div>
+        <label style="display:flex;justify-content:space-between;"><span>TAKS</span><b id="sim-taks-val">${Number(enriched.taks || 0.35).toFixed(2)}</b></label>
+        <input type="range" id="sim-taks" min="0.05" max="0.80" step="0.05" value="${Number(enriched.taks || 0.35)}" style="width:100%;margin-bottom:6px;" />
+        <label style="display:flex;justify-content:space-between;"><span>KAKS (Emsal)</span><b id="sim-kaks-val">${Number(enriched.kaks || 1.4).toFixed(2)}</b></label>
+        <input type="range" id="sim-kaks" min="0.10" max="3.00" step="0.05" value="${Number(enriched.kaks || 1.4)}" style="width:100%;margin-bottom:6px;" />
+        <div id="sim-imar-out" style="font-weight:700;color:var(--navy);"></div>
+      </div>
+
+      <div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:12px;">
+        <strong style="display:block;color:var(--navy);margin-bottom:3px;">Rakım &amp; Eğim · Deprem</strong>
+        <span>${elevText} · ${esc(enriched.depremRiski)}</span>
       </div>
       ${poiHtml ? `<div style="background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;"><strong style="display:block;font-size:12px;color:var(--navy);margin-bottom:4px;">Yakın Çevre (OSM POI)</strong>${poiHtml}</div>` : ""}
       ${enriched.kanun5403 ? `<div class="tag-warn" style="margin-bottom:10px;width:100%;justify-content:center;">5403 Toprak Koruma Kanunu Tabi Tarım Parseli</div>` : ""}
+
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
         <button type="button" id="btn-ai-analyze" class="btn btn-accent btn-sm">✦ AI ile Analiz Et</button>
         <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Google Haritalar ↗</a>
         <button type="button" id="btn-dl-kml" class="btn btn-ghost btn-sm">KML İndir</button>
         <button type="button" id="btn-dl-geojson" class="btn btn-ghost btn-sm">GeoJSON İndir</button>
+        <button type="button" id="btn-copy-link" class="btn btn-ghost btn-sm">Link Kopyala</button>
+        <a href="araclar.html" class="btn btn-ghost btn-sm">İlan Oluştur</a>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <a href="drone.html?id=${encodeURIComponent(enriched.id)}" class="btn btn-ghost btn-sm">Drone Videosu</a>
-        <a href="imar-durumu.html?id=${encodeURIComponent(enriched.id)}" class="btn btn-ghost btn-sm">İmar &amp; DOP</a>
+        <a href="belge-merkezi.html?id=${encodeURIComponent(enriched.id)}" class="btn btn-ghost btn-sm">Ekspertiz PDF</a>
       </div>
     `;
 
+    const simTaks = document.getElementById("sim-taks");
+    const simKaks = document.getElementById("sim-kaks");
+    const simOut = document.getElementById("sim-imar-out");
+    function updateImarSim() {
+      const t = Number(simTaks.value);
+      const k = Number(simKaks.value);
+      document.getElementById("sim-taks-val").textContent = t.toFixed(2);
+      document.getElementById("sim-kaks-val").textContent = k.toFixed(2);
+      const taban = Math.round(alan * t);
+      const insaat = Math.round(alan * k);
+      const kat = Math.max(1, Math.round(k / Math.max(0.05, t)));
+      const daire = Math.max(1, Math.floor(insaat / 115));
+      simOut.textContent = `Taban: ${taban.toLocaleString("tr-TR")} m² · İnşaat: ${insaat.toLocaleString("tr-TR")} m² (${kat} Kat · ~${daire} Daire)`;
+    }
+    simTaks?.addEventListener("input", updateImarSim);
+    simKaks?.addEventListener("input", updateImarSim);
+    updateImarSim();
+
     document.getElementById("btn-ai-analyze")?.addEventListener("click", () => {
-      const q = `${enriched.il} ${enriched.ilce} ${enriched.mahalle} ${enriched.ada}/${enriched.parsel} (${enriched.alanM2} m², ${enriched.nitelik}, eğim %${enriched.egimYuzde}) parselini yatırım, imar ve risk açısından değerlendir.`;
+      const q = `${enriched.il} ${enriched.ilce} ${enriched.mahalle} ${enriched.ada}/${enriched.parsel} (${alan} m², ${enriched.nitelik}, eğim %${enriched.egimYuzde}, Yatırım Skoru ${skor}/100) parselini yatırım, imar ve risk açısından değerlendir.`;
       if (typeof window.sarayAsistanAsk === "function") window.sarayAsistanAsk(q);
     });
     document.getElementById("btn-dl-kml")?.addEventListener("click", () => {
@@ -428,10 +506,14 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-dl-geojson")?.addEventListener("click", () => {
       const geo = enriched.rawGeoJson || {
         type: "Feature",
-        properties: { il: enriched.il, ilce: enriched.ilce, mahalle: enriched.mahalle, ada: enriched.ada, parsel: enriched.parsel, alanM2: enriched.alanM2 },
+        properties: { il: enriched.il, ilce: enriched.ilce, mahalle: enriched.mahalle, ada: enriched.ada, parsel: enriched.parsel, alanM2: alan },
         geometry: { type: "Polygon", coordinates: [enriched.polygon] }
       };
       downloadTextFile(`${enriched.ada}-${enriched.parsel}.geojson`, JSON.stringify(geo, null, 2), "application/geo+json");
+    });
+    document.getElementById("btn-copy-link")?.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(window.location.href);
+      setStatus("✓ Parsel bağlantısı panoya kopyalandı.", "ok");
     });
   }
 
@@ -440,15 +522,13 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await fetch(`/api/parsel/${encodeURIComponent(p.id)}`);
       if (res.ok) enriched = await res.json();
-    } catch {
-      // static fallback
-    }
+    } catch {}
     setStatus("");
     renderParcelKarne(enriched);
   }
 
   async function queryLiveTkgmByCoord(lat, lon) {
-    setStatus("TKGM MEGSİS üzerinden parsel sorgulanıyor...", "info");
+    setStatus("TKGM MEGSİS + Amasya KEOS sorgulanıyor...", "info");
     try {
       const res = await fetch(`/api/tkgm/parsel/koordinat?lat=${lat}&lon=${lon}`);
       if (res.ok) {
@@ -461,14 +541,26 @@ document.addEventListener("DOMContentLoaded", () => {
         setStatus("Tıklanan noktada kayıtlı kadastro parseli bulunamadı (yol/dere/boşluk olabilir).", "warn");
         return false;
       }
-    } catch {
-      // fallback
-    }
+    } catch {}
     setStatus("Canlı TKGM bağlantısı kurulamadı; vitrin parsellerini kullanabilirsiniz.", "risk");
     return false;
   }
 
   map.on("load", async () => {
+    map.addSource("mvt-parcels", {
+      type: "vector",
+      tiles: [`${window.location.origin}/api/tiles/{z}/{x}/{y}.pbf`],
+      minzoom: 13,
+      maxzoom: 20
+    });
+    map.addLayer({
+      id: "mvt-parcel-line",
+      type: "line",
+      source: "mvt-parcels",
+      "source-layer": "parcels",
+      paint: { "line-color": "#FFEDA0", "line-width": 1.5, "line-opacity": 0.7 }
+    });
+
     map.addSource("parcels", { type: "geojson", data: buildGeoJSON() });
     map.addLayer({ id: "parcel-fill", type: "fill", source: "parcels", paint: { "fill-color": "#E31A1C", "fill-opacity": 0.34 } });
     map.addLayer({ id: "parcel-line", type: "line", source: "parcels", paint: { "line-color": "#FFEDA0", "line-width": 2.5 } });
@@ -510,9 +602,14 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadIller();
 
     const params = new URLSearchParams(window.location.search);
+    const latP = Number(params.get("lat"));
+    const lonP = Number(params.get("lon") || params.get("lng"));
     const qParam = params.get("q");
     const idParam = params.get("id");
-    if (idParam) {
+
+    if (Number.isFinite(latP) && Number.isFinite(lonP) && latP >= 34 && latP <= 43 && lonP >= 25 && lonP <= 46) {
+      await queryLiveTkgmByCoord(latP, lonP);
+    } else if (idParam) {
       const found = PARCELS.find((p) => p.id === idParam);
       if (found) await selectLocalParcel(found);
     } else if (qParam) {
@@ -555,9 +652,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
       }
-    } catch {
-      // fallback below
-    }
+    } catch {}
 
     const ilHit = TURKIYE_ILLER.find((x) => x.ad.toLowerCase().includes(q.toLowerCase()));
     if (ilHit) {
@@ -570,7 +665,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   btnBackSearch.addEventListener("click", () => {
     panelBody.style.display = "none";
-    findForm.style.display = "block";
+    showSearchForms(true);
     btnBackSearch.style.display = "none";
     panelTitle.textContent = "Parseli bulun";
     setStatus("");
@@ -587,7 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const parselNo = parselInput.value.trim();
 
     if (tkgmLiveMode && mahId && ada && parselNo) {
-      setStatus("TKGM MEGSİS üzerinden Ada/Parsel sorgulanıyor...", "info");
+      setStatus("TKGM MEGSİS + Amasya KEOS sorgulanıyor...", "info");
       try {
         const res = await fetch(
           `/api/tkgm/parsel/ada?mahalleId=${encodeURIComponent(mahId)}&ada=${encodeURIComponent(ada)}&parsel=${encodeURIComponent(parselNo)}`
@@ -625,6 +720,35 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  coordForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const zemin = document.getElementById("inp-zemin").value.trim();
+    if (zemin) {
+      setStatus(`Zemin Ref (${zemin}) sorgulanıyor...`, "info");
+      try {
+        const res = await fetch(`/api/parcels?zeminRef=${encodeURIComponent(zemin)}`);
+        if (res.ok) {
+          const fc = await res.json();
+          if (fc.features?.length) {
+            setStatus("");
+            renderParcelKarne(fc.features[0].properties);
+            return;
+          }
+        }
+      } catch {}
+      setStatus("Zemin Referans No bulunamadı.", "warn");
+      return;
+    }
+
+    const lat = Number(document.getElementById("inp-lat").value);
+    const lon = Number(document.getElementById("inp-lon").value);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setStatus("Geçerli Enlem ve Boylam girin.", "warn");
+      return;
+    }
+    await queryLiveTkgmByCoord(lat, lon);
+  });
+
   topSearchForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     await handleTopSearch(topSearchInput.value);
@@ -659,14 +783,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("chk-parcel-layer")?.addEventListener("change", (e) => {
     const vis = e.target.checked ? "visible" : "none";
-    if (map.getLayer("parcel-fill")) map.setLayoutProperty("parcel-fill", "visibility", vis);
-    if (map.getLayer("parcel-line")) map.setLayoutProperty("parcel-line", "visibility", vis);
-    if (map.getLayer("live-parcel-fill")) map.setLayoutProperty("live-parcel-fill", "visibility", vis);
-    if (map.getLayer("live-parcel-line")) map.setLayoutProperty("live-parcel-line", "visibility", vis);
+    ["parcel-fill", "parcel-line", "live-parcel-fill", "live-parcel-line", "mvt-parcel-line"].forEach((lid) => {
+      if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", vis);
+    });
   });
 
   pillHistory.addEventListener("click", () => {
-    findForm.style.display = "none";
+    showSearchForms(false);
     panelBody.style.display = "block";
     btnBackSearch.style.display = "inline-flex";
     panelTitle.textContent = "Sorgulanan Parseller";
@@ -686,6 +809,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  btnGps?.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      setStatus("Tarayıcınız GPS konumunu desteklemiyor.", "warn");
+      return;
+    }
+    setStatus("Konumunuz alınıyor...", "info");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        await queryLiveTkgmByCoord(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => setStatus("Konum izni reddedildi veya alınamadı.", "warn"),
+      { timeout: 6000 }
+    );
+  });
+
   btnLocate.addEventListener("click", () => {
     map.flyTo({ center: currentParcel.center, zoom: 16.5, pitch: is3D ? 52 : 0 });
   });
@@ -696,10 +834,5 @@ document.addEventListener("DOMContentLoaded", () => {
     btn3D.classList.toggle("active-3d", is3D);
     map.easeTo({ pitch: is3D ? 52 : 0, bearing: is3D ? -18 : 0 });
   });
-  btnBasemap.addEventListener("click", () => {
-    isSatellite = !isSatellite;
-    btnBasemap.textContent = isSatellite ? "Uydu" : "OSM";
-    map.setLayoutProperty("layer-esri", "visibility", isSatellite ? "visible" : "none");
-    map.setLayoutProperty("layer-osm", "visibility", isSatellite ? "none" : "visible");
-  });
+  btnBasemap.addEventListener("click", () => applyBasemap(basemapIndex + 1));
 });
