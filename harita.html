@@ -88,32 +88,34 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btn-measure-clear" style="margin-top:6px;">Ölçümü Temizle</button>
         </div>
 
+        <div id="query-status" style="display:none;font-size:12px;padding:8px 10px;border-radius:10px;margin-bottom:10px;background:var(--info-bg);color:var(--info);font-weight:600;"></div>
+
         <form id="parcel-find-form">
           <div class="form-grid-2">
             <div class="field">
-              <label for="sel-il">İl (81 İl)</label>
+              <label for="sel-il">İl (81 İl · TKGM)</label>
               <select id="sel-il"><option value="">İl seçin</option></select>
             </div>
             <div class="field">
-              <label for="sel-ilce">İlçe (973 İlçe)</label>
+              <label for="sel-ilce">İlçe (TKGM)</label>
               <select id="sel-ilce"><option value="">—</option></select>
             </div>
           </div>
           <div class="field" style="margin-bottom:8px;">
-            <label for="sel-mahalle">Mahalle / köy</label>
+            <label for="sel-mahalle">Mahalle / köy (TKGM)</label>
             <select id="sel-mahalle"><option value="">—</option></select>
           </div>
           <div class="form-grid-2">
             <div class="field">
               <label for="inp-ada">Ada</label>
-              <input type="text" id="inp-ada" placeholder="Ada No" />
+              <input type="text" id="inp-ada" placeholder="Örn: 625" />
             </div>
             <div class="field">
               <label for="inp-parsel">Parsel</label>
-              <input type="text" id="inp-parsel" placeholder="Parsel No" />
+              <input type="text" id="inp-parsel" placeholder="Örn: 9" />
             </div>
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Parseli bul</button>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">TKGM'den Parseli Bul</button>
         </form>
 
         <div id="panel-body" style="display:none;"></div>

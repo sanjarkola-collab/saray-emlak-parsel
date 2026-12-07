@@ -54,6 +54,21 @@
     <div class="grid-2-resp" style="align-items:start;">
       <div class="card-surface">
         <h2 style="margin:0 0 14px;font-size:20px;">Parsel &amp; İmar Parametreleri</h2>
+        <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;">
+          <strong style="display:block;font-size:12px;color:var(--navy);margin-bottom:8px;">Canlı TKGM MEGSİS'ten Parsel Alanı Getir</strong>
+          <div class="grid-2-resp" style="gap:8px;margin-bottom:8px;">
+            <select id="tkgm-il" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);"></select>
+            <select id="tkgm-ilce" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);"></select>
+          </div>
+          <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.7fr auto;gap:6px;">
+            <select id="tkgm-mah" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);"></select>
+            <input type="text" id="tkgm-ada" placeholder="Ada" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);" />
+            <input type="text" id="tkgm-parsel" placeholder="Parsel" style="padding:8px;border-radius:8px;border:1px solid var(--line-2);" />
+            <button type="button" id="btn-tkgm-fetch" class="btn btn-primary btn-sm">Getir</button>
+          </div>
+          <small id="tkgm-fetch-msg" style="display:block;margin-top:6px;color:var(--ink-3);"></small>
+        </div>
+
         <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Kayıtlı Parselden Doldur (Amasya &amp; Türkiye)</label>
         <select id="imar-preset" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin:6px 0 14px;"></select>
 
@@ -242,6 +257,68 @@
     preset.addEventListener("change", applyPreset);
     [alan, taks, kaks, hmax, dop, k5403, opacity].forEach((el) => el.addEventListener("input", calc));
     applyPreset();
+
+    // Live TKGM cascade in imar-durumu.html
+    const tIl = document.getElementById("tkgm-il");
+    const tIlce = document.getElementById("tkgm-ilce");
+    const tMah = document.getElementById("tkgm-mah");
+    const tMsg = document.getElementById("tkgm-fetch-msg");
+
+    async function initTkgmImar() {
+      try {
+        const res = await fetch("/api/tkgm/iller");
+        if (!res.ok) return;
+        const data = await res.json();
+        tIl.innerHTML = '<option value="">İl</option>';
+        let amId = "";
+        (data.iller || []).forEach((x) => {
+          const o = document.createElement("option");
+          o.value = x.id; o.textContent = x.ad;
+          if (x.ad === "Amasya") amId = x.id;
+          tIl.appendChild(o);
+        });
+        if (amId) { tIl.value = amId; await loadTkgmIlce(amId); }
+      } catch {}
+    }
+
+    async function loadTkgmIlce(ilId) {
+      tIlce.innerHTML = '<option value="">İlçe</option>';
+      tMah.innerHTML = '<option value="">Mahalle</option>';
+      if (!ilId) return;
+      const res = await fetch(`/api/tkgm/ilceler?ilId=${encodeURIComponent(ilId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      (data.ilceler || []).forEach((x) => {
+        const o = document.createElement("option"); o.value = x.id; o.textContent = x.ad; tIlce.appendChild(o);
+      });
+    }
+
+    async function loadTkgmMah(ilceId) {
+      tMah.innerHTML = '<option value="">Mahalle</option>';
+      if (!ilceId) return;
+      const res = await fetch(`/api/tkgm/mahalleler?ilceId=${encodeURIComponent(ilceId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      (data.mahalleler || []).forEach((x) => {
+        const o = document.createElement("option"); o.value = x.id; o.textContent = x.ad; tMah.appendChild(o);
+      });
+    }
+
+    tIl?.addEventListener("change", () => loadTkgmIlce(tIl.value));
+    tIlce?.addEventListener("change", () => loadTkgmMah(tIlce.value));
+    document.getElementById("btn-tkgm-fetch")?.addEventListener("click", async () => {
+      const m = tMah.value, a = document.getElementById("tkgm-ada").value.trim(), p = document.getElementById("tkgm-parsel").value.trim();
+      if (!m || !a || !p) { tMsg.textContent = "Mahalle, Ada ve Parsel girin."; return; }
+      tMsg.textContent = "TKGM'den çekiliyor...";
+      const res = await fetch(`/api/tkgm/parsel/ada?mahalleId=${encodeURIComponent(m)}&ada=${encodeURIComponent(a)}&parsel=${encodeURIComponent(p)}`);
+      if (!res.ok) { tMsg.textContent = "Parsel bulunamadı."; return; }
+      const d = await res.json();
+      alan.value = d.alanM2;
+      k5403.value = d.kanun5403 ? "1" : "0";
+      tMsg.textContent = `✓ ${d.il} / ${d.ilce} ${d.mahalle} ${d.ada}/${d.parsel} (${d.alanM2} m², ${d.nitelik}) yüklendi.`;
+      calc();
+    });
+    initTkgmImar();
   </script>
 </body>
 </html>

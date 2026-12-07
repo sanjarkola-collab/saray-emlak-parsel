@@ -135,4 +135,9 @@ export function initAsistan() {
     e.preventDefault();
     askQuestion(input.value);
   });
+
+  window.sarayAsistanAsk = (question) => {
+    panel.classList.add("open");
+    askQuestion(String(question || ""));
+  };
 }
