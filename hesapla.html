@@ -101,6 +101,87 @@
           <div><b>Ofis Sabit Hat:</b> <a href="tel:+903582122505" style="color:#FFEDA0;">(358) 212 25 05</a></div>
         </div>
       </section>
+
+      <!-- 5. 2026 LİHKAB & Kadastro Harç Hesaplayıcı -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">2026 LİHKAB &amp; Kadastro Harç Hesaplayıcı</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">İşlem Türü</label>
+            <select id="lihkab-islem" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="aplikasyon">Aplikasyon (Sınır Tespiti)</option>
+              <option value="cins_degisikligi">Cins Değişikliği</option>
+              <option value="birlestirme">Tevhid / Birleştirme</option>
+              <option value="irtifak">İrtifak Hakkı Tesisi</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel Alanı (m²)</label>
+            <input type="number" id="lihkab-m2" value="1500" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+        </div>
+        <button type="button" id="btn-lihkab" class="btn btn-primary btn-sm">LİHKAB Harç Hesapla</button>
+        <div id="lihkab-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;"></div>
+      </section>
+
+      <!-- 6. 2026 İnşaat Ruhsatı & SGK Asgari İşçilik -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">2026 İnşaat Ruhsatı &amp; SGK Asgari İşçilik</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Yapı Sınıfı</label>
+            <select id="sgk-sinif" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="3A">3A (Konut / Basit)</option>
+              <option value="3B" selected>3B (Standart Konut)</option>
+              <option value="4A">4A (Nitelikli Villa/Ticari)</option>
+              <option value="4B">4B (Lüks / İş Merkezi)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Toplam İnşaat (m²)</label>
+            <input type="number" id="sgk-m2" value="400" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+        </div>
+        <button type="button" id="btn-sgk" class="btn btn-primary btn-sm">Maliyet &amp; SGK Primi Hesapla</button>
+        <div id="sgk-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;"></div>
+      </section>
+
+      <!-- 7. Tiny House / Prefabrik 5403 Uygunluk Testi -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Tiny House / Prefabrik 5403 Uygunluk</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Yapı Tipi</label>
+            <select id="th-tip" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;">
+              <option value="tekerlekli">Tekerlekli (O2 Belgeli)</option>
+              <option value="prefabrik">Sabit Prefabrik / Bağ Evi</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Tarla Alanı (m²)</label>
+            <input type="number" id="th-m2" value="5500" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          </div>
+        </div>
+        <div style="display:flex;gap:14px;font-size:13px;">
+          <label><input type="checkbox" id="th-ova" /> Büyük Ova Sınırı</label>
+          <label><input type="checkbox" id="th-yol" checked /> Kadastral Yola Cepheli</label>
+        </div>
+        <button type="button" id="btn-th" class="btn btn-primary btn-sm">Uygunluğu Değerlendir</button>
+        <div id="th-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;"></div>
+      </section>
+
+      <!-- 8. Toplu Parsel Sorgulama (Batch TKGM) -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Toplu Parsel Sorgulama (TKGM Batch · Maks 10)</h2>
+        <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Her satıra: İl, İlçe, Mahalle, Ada, Parsel</label>
+        <textarea id="batch-input" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);font-family:monospace;font-size:12px;">Amasya, Göynücek, Abacı, 124, 12
+Amasya, Merkez, Hacı İlyas, 124, 12</textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-batch" class="btn btn-accent btn-sm">Toplu TKGM Sorgula</button>
+          <button type="button" id="btn-batch-csv" class="btn btn-ghost btn-sm" style="display:none;">Sonuçları CSV İndir</button>
+        </div>
+        <div id="batch-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12.5px;overflow-x:auto;"></div>
+      </section>
     </div>
   </main>
 
@@ -160,6 +241,119 @@
     calcTapu();
     calcKredi();
     calcUnits();
+
+    const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    async function runLihkab() {
+      const res = await fetch("/api/hesapla/pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tip: "lihkab",
+          islem: document.getElementById("lihkab-islem").value,
+          alanM2: Number(document.getElementById("lihkab-m2").value || 1000)
+        })
+      }).then((r) => r.json());
+      document.getElementById("lihkab-out").innerHTML = `
+        <div><b>${escHtml(res.islemAd)}</b> (${Number(res.alanM2).toLocaleString("tr-TR")} m²)</div>
+        <div>LİHKAB Hizmet Bedeli: <b>${formatTRY(res.lihkabUcretiTl)}</b> (+ KDV ${formatTRY(res.kdvTl)})</div>
+        <div>Tahmini Döner Sermaye: <b>${formatTRY(res.donerSermayeTl)}</b></div>
+        <div style="margin-top:4px;color:var(--navy);">Toplam Tahmini Maliyet: <b>${formatTRY(res.toplamTl)}</b></div>
+      `;
+    }
+
+    async function runSgk() {
+      const res = await fetch("/api/hesapla/pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tip: "sgk_insaat",
+          yapiSinifi: document.getElementById("sgk-sinif").value,
+          insaatM2: Number(document.getElementById("sgk-m2").value || 400)
+        })
+      }).then((r) => r.json());
+      document.getElementById("sgk-out").innerHTML = `
+        <div>Sınıf ${escHtml(res.yapiSinifi)} Birim Maliyet: <b>${formatTRY(res.birimMaliyetTl)}/m²</b></div>
+        <div>Toplam Yapı Maliyeti: <b>${formatTRY(res.toplamMaliyetTl)}</b></div>
+        <div>Asgari SGK İşçilik Primi: <b>${formatTRY(res.sgkPrimiTl)}</b></div>
+        <div>Tahmini Belediye Ruhsat Harcı: <b>${formatTRY(res.ruhsatHarciTl)}</b></div>
+      `;
+    }
+
+    async function runTinyHouse() {
+      const res = await fetch("/api/hesapla/pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tip: "tiny_house",
+          yapiTipi: document.getElementById("th-tip").value,
+          alanM2: Number(document.getElementById("th-m2").value || 5500),
+          buyukOva: document.getElementById("th-ova").checked,
+          yolVar: document.getElementById("th-yol").checked
+        })
+      }).then((r) => r.json());
+      document.getElementById("th-out").innerHTML = `
+        <div>Uygunluk Skoru: <b>%${res.skor} · ${escHtml(res.durum)}</b></div>
+        <ul style="margin:6px 0 0 16px;padding:0;">${(res.notlar || []).map((n) => `<li>${escHtml(n)}</li>`).join("")}</ul>
+      `;
+    }
+
+    let lastBatchRows = [];
+    document.getElementById("btn-lihkab")?.addEventListener("click", runLihkab);
+    document.getElementById("btn-sgk")?.addEventListener("click", runSgk);
+    document.getElementById("btn-th")?.addEventListener("click", runTinyHouse);
+    document.getElementById("btn-batch")?.addEventListener("click", async () => {
+      const lines = document.getElementById("batch-input").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 10);
+      const items = lines.map((l) => {
+        const [il, ilce, mahalle, ada, parsel] = l.split(",").map((x) => x.trim());
+        return { il, ilce, mahalle, ada, parsel };
+      });
+      const outEl = document.getElementById("batch-out");
+      outEl.textContent = "TKGMService ile sorgulanıyor...";
+      const res = await fetch("/api/tkgm/toplu-sorgu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items })
+      }).then((r) => r.json());
+      lastBatchRows = res.results || [];
+      document.getElementById("btn-batch-csv").style.display = lastBatchRows.length ? "inline-flex" : "none";
+      outEl.innerHTML = `
+        <div style="margin-bottom:6px;">Toplam: <b>${res.toplam || 0}</b> · Bulunan: <b>${res.bulunan || 0}</b></div>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr><th style="text-align:left;">#</th><th style="text-align:left;">Konum</th><th style="text-align:left;">Alan</th><th style="text-align:left;">Durum / Harita</th></tr></thead>
+          <tbody>
+            ${lastBatchRows
+              .map((r) => {
+                if (r.ok && r.parcel) {
+                  const p = r.parcel;
+                  return `<tr><td>${r.index + 1}</td><td>${escHtml(p.il)}/${escHtml(p.ilce)} ${escHtml(p.mahalle)} ${escHtml(p.ada)}/${escHtml(p.parsel)}</td><td>${Number(p.alanM2 || 0).toLocaleString("tr-TR")} m²</td><td><a href="harita.html?lat=${encodeURIComponent(p.center?.[1] || 40.6539)}&lon=${encodeURIComponent(p.center?.[0] || 35.8331)}">Haritada Aç →</a></td></tr>`;
+                }
+                return `<tr><td>${r.index + 1}</td><td>${escHtml(r.input?.il)}/${escHtml(r.input?.ada)}/${escHtml(r.input?.parsel)}</td><td>—</td><td style="color:#b91c1c;">${escHtml(r.error || "Bulunamadı")}</td></tr>`;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      `;
+    });
+    document.getElementById("btn-batch-csv")?.addEventListener("click", () => {
+      const rows = ["Sira;Il;Ilce;Mahalle;Ada;Parsel;Alan_m2;Durum"];
+      lastBatchRows.forEach((r) => {
+        if (r.ok && r.parcel) {
+          const p = r.parcel;
+          rows.push([r.index + 1, p.il, p.ilce, p.mahalle, p.ada, p.parsel, p.alanM2, "Bulundu"].join(";"));
+        } else {
+          rows.push([r.index + 1, r.input?.il || "", r.input?.ilce || "", r.input?.mahalle || "", r.input?.ada || "", r.input?.parsel || "", "", r.error || "Bulunamadı"].join(";"));
+        }
+      });
+      const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "saray-emlak-toplu-parsel.csv";
+      a.click();
+    });
+    runLihkab();
+    runSgk();
+    runTinyHouse();
   </script>
 </body>
 </html>

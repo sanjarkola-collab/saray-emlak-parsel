@@ -75,6 +75,17 @@
             <div id="hero-search-dropdown" class="hero-autocomplete" role="listbox" aria-label="Akıllı parsel önerileri" hidden></div>
           </div>
 
+          <form id="quick-tkgm-form" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 12px;background:rgba(255,255,255,0.08);padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,0.14);">
+            <select id="quick-il" aria-label="İl" style="padding:7px 8px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;"><option value="">İl</option></select>
+            <select id="quick-ilce" aria-label="İlçe" style="padding:7px 8px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;"><option value="">İlçe</option></select>
+            <select id="quick-mahalle" aria-label="Mahalle" style="padding:7px 8px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;"><option value="">Mahalle</option></select>
+            <div style="display:flex;gap:4px;">
+              <input type="text" id="quick-ada" placeholder="Ada" aria-label="Ada" style="width:50%;padding:7px 6px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;" />
+              <input type="text" id="quick-parsel" placeholder="Parsel" aria-label="Parsel" style="width:50%;padding:7px 6px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" style="font-size:12px;">Parsel Bul</button>
+          </form>
+
           <a href="harita.html" class="hero-map-cta">
             <div>
               <strong>Haritada keşfedin</strong>
@@ -478,5 +489,78 @@
   </div>
 
   <script type="module" src="js/main.js"></script>
+  <script type="module">
+    const qForm = document.getElementById("quick-tkgm-form");
+    const qIl = document.getElementById("quick-il");
+    const qIlce = document.getElementById("quick-ilce");
+    const qMah = document.getElementById("quick-mahalle");
+    async function initQuickTkgm() {
+      if (!qIl) return;
+      try {
+        const res = await fetch("/api/tkgm/il");
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = data.items || [];
+        qIl.innerHTML = '<option value="">İl seçin</option>';
+        let amId = "";
+        list.forEach((x) => {
+          const o = document.createElement("option");
+          o.value = x.id;
+          o.textContent = x.ad;
+          if (x.ad === "Amasya") amId = x.id;
+          qIl.appendChild(o);
+        });
+        if (amId) {
+          qIl.value = amId;
+          await loadQuickIlce(amId);
+        }
+      } catch {}
+    }
+    async function loadQuickIlce(ilId) {
+      qIlce.innerHTML = '<option value="">İlçe</option>';
+      qMah.innerHTML = '<option value="">Mahalle</option>';
+      if (!ilId) return;
+      try {
+        const res = await fetch(`/api/tkgm/ilce/${encodeURIComponent(ilId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        (data.items || []).forEach((x) => {
+          const o = document.createElement("option");
+          o.value = x.id;
+          o.textContent = x.ad;
+          qIlce.appendChild(o);
+        });
+      } catch {}
+    }
+    async function loadQuickMah(ilceId) {
+      qMah.innerHTML = '<option value="">Mahalle</option>';
+      if (!ilceId) return;
+      try {
+        const res = await fetch(`/api/tkgm/mahalle/${encodeURIComponent(ilceId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        (data.items || []).forEach((x) => {
+          const o = document.createElement("option");
+          o.value = x.id;
+          o.textContent = x.ad;
+          qMah.appendChild(o);
+        });
+      } catch {}
+    }
+    qIl?.addEventListener("change", () => loadQuickIlce(qIl.value));
+    qIlce?.addEventListener("change", () => loadQuickMah(qIlce.value));
+    qForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const m = qMah.value;
+      const a = document.getElementById("quick-ada")?.value.trim();
+      const p = document.getElementById("quick-parsel")?.value.trim();
+      if (m && a && p) {
+        window.location.href = `harita.html?parsel=${encodeURIComponent(m)}/${encodeURIComponent(a)}/${encodeURIComponent(p)}`;
+      } else {
+        window.location.href = "harita.html";
+      }
+    });
+    initQuickTkgm();
+  </script>
 </body>
 </html>

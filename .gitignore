@@ -7,3 +7,5 @@ data/*.db-shm
 .playwright-mcp/
 test-results/
 playwright-report/
+
+data/tkgm-admin-cache.json

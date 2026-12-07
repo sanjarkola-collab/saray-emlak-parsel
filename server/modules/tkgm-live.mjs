@@ -1,6 +1,7 @@
-// Canlı TKGM MEGSİS v3.1 + Open-Meteo Rakım/Eğim + OSM Nominatim Geocode Adaptörü
+// Canlı TKGM MEGSİS v3.1/v3 (TKGMService) + Open-Meteo Rakım/Eğim + OSM Nominatim Geocode Adaptörü
 import { randomBytes } from "node:crypto";
 import { computePolygonAreaM2, haversineDistanceM } from "./kadastro-cbs.mjs";
+import { tkgmService } from "./tkgm-service.mjs";
 
 const TKGM_BASE = "https://cbsapi.tkgm.gov.tr/megsiswebapi.v3.1/api";
 const LIST_TTL_MS = 24 * 60 * 60 * 1000;
@@ -49,66 +50,15 @@ export function parseTkgmArea(val) {
 }
 
 export async function fetchTkgmIller() {
-  const cached = getCached("tkgm:iller", LIST_TTL_MS);
-  if (cached) return cached;
-
-  const { data } = await fetchJsonWithTimeout(`${TKGM_BASE}/idariYapi/ilListe`, 7000);
-  const features = Array.isArray(data?.features) ? data.features : [];
-  const items = features
-    .map((f) => ({
-      id: String(f.properties?.id ?? ""),
-      ad: String(f.properties?.text ?? "").trim()
-    }))
-    .filter((x) => x.id && x.ad)
-    .sort((a, b) => {
-      if (a.ad === "Amasya") return -1;
-      if (b.ad === "Amasya") return 1;
-      return a.ad.localeCompare(b.ad, "tr-TR");
-    });
-
-  return setCached("tkgm:iller", items);
+  return tkgmService.getProvinces();
 }
 
 export async function fetchTkgmIlceler(ilId) {
-  const cleanId = String(ilId || "").trim();
-  if (!cleanId) return [];
-  const key = `tkgm:ilce:${cleanId}`;
-  const cached = getCached(key, LIST_TTL_MS);
-  if (cached) return cached;
-
-  const { notFound, data } = await fetchJsonWithTimeout(`${TKGM_BASE}/idariYapi/ilceListe/${encodeURIComponent(cleanId)}`, 7000);
-  if (notFound || !data) return [];
-  const features = Array.isArray(data.features) ? data.features : [];
-  const items = features
-    .map((f) => ({
-      id: String(f.properties?.id ?? ""),
-      ad: String(f.properties?.text ?? "").trim()
-    }))
-    .filter((x) => x.id && x.ad)
-    .sort((a, b) => a.ad.localeCompare(b.ad, "tr-TR"));
-
-  return setCached(key, items);
+  return tkgmService.getDistricts(ilId);
 }
 
 export async function fetchTkgmMahalleler(ilceId) {
-  const cleanId = String(ilceId || "").trim();
-  if (!cleanId) return [];
-  const key = `tkgm:mahalle:${cleanId}`;
-  const cached = getCached(key, LIST_TTL_MS);
-  if (cached) return cached;
-
-  const { notFound, data } = await fetchJsonWithTimeout(`${TKGM_BASE}/idariYapi/mahalleListe/${encodeURIComponent(cleanId)}`, 7000);
-  if (notFound || !data) return [];
-  const features = Array.isArray(data.features) ? data.features : [];
-  const items = features
-    .map((f) => ({
-      id: String(f.properties?.id ?? ""),
-      ad: String(f.properties?.text ?? "").trim()
-    }))
-    .filter((x) => x.id && x.ad)
-    .sort((a, b) => a.ad.localeCompare(b.ad, "tr-TR"));
-
-  return setCached(key, items);
+  return tkgmService.getNeighborhoods(ilceId);
 }
 
 export async function fetchLiveElevation(lat, lon) {
@@ -275,11 +225,8 @@ export async function fetchTkgmParselByCoord(lat, lon) {
   const cached = getCached(key, PARCEL_TTL_MS);
   if (cached) return cached;
 
-  const { notFound, data } = await fetchJsonWithTimeout(
-    `${TKGM_BASE}/parsel/${lat.toFixed(6)}/${lon.toFixed(6)}/`,
-    7000
-  );
-  if (notFound || !data || !data.geometry) return null;
+  const data = await tkgmService.parcelInquiryByCoordinate(lat, lon);
+  if (!data || !data.geometry) return null;
   const normalized = await normalizeTkgmFeature(data);
   return normalized ? setCached(key, normalized) : null;
 }
@@ -294,11 +241,8 @@ export async function fetchTkgmParselByAdaParsel(mahalleId, ada, parsel) {
   const cached = getCached(key, PARCEL_TTL_MS);
   if (cached) return cached;
 
-  const { notFound, data } = await fetchJsonWithTimeout(
-    `${TKGM_BASE}/parsel/${encodeURIComponent(mId)}/${encodeURIComponent(a)}/${encodeURIComponent(p)}`,
-    7000
-  );
-  if (notFound || !data || !data.geometry) return null;
+  const data = await tkgmService.parcelInquiry(mId, a, p);
+  if (!data || !data.geometry) return null;
   const normalized = await normalizeTkgmFeature(data);
   return normalized ? setCached(key, normalized) : null;
 }

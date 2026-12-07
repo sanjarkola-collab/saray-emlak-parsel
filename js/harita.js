@@ -529,8 +529,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---- Cascading TKGM Admin Selectors ----
+  let illerLoaded = false;
   async function loadIller() {
-    ilSel.innerHTML = '<option value="">İl seçin</option>';
+    if (illerLoaded && ilSel.options.length > 2) return;
+    illerLoaded = true;
+    ilSel.innerHTML = '<option value="">İl yükleniyor...</option>';
     try {
       const res = await fetch("/api/tkgm/il");
       if (res.ok) {
@@ -538,11 +541,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const list = data.items || data.iller || [];
         if (Array.isArray(list) && list.length) {
           tkgmLiveMode = true;
+          ilSel.innerHTML = '<option value="">İl seçin</option>';
           let amasyaId = "";
           list.forEach((il) => {
             const opt = document.createElement("option");
             opt.value = il.id;
             opt.dataset.name = il.ad;
+            if (Array.isArray(il.center) && il.center.length === 2) {
+              opt.dataset.lon = String(il.center[0]);
+              opt.dataset.lat = String(il.center[1]);
+            }
             opt.textContent = il.ad === "Amasya" ? "Amasya ★ (Canlı TKGM)" : il.ad;
             if (il.ad === "Amasya") amasyaId = il.id;
             ilSel.appendChild(opt);
@@ -559,6 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     tkgmLiveMode = false;
+    ilSel.innerHTML = '<option value="">İl seçin</option>';
     TURKIYE_ILLER.forEach((il) => {
       const opt = document.createElement("option");
       opt.value = il.ad;
@@ -654,9 +663,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   ilSel.addEventListener("change", async () => {
-    const ilName = ilSel.selectedOptions[0]?.dataset?.name || "";
+    const selOpt = ilSel.selectedOptions[0];
+    const ilName = selOpt?.dataset?.name || "";
+    const optLon = Number(selOpt?.dataset?.lon);
+    const optLat = Number(selOpt?.dataset?.lat);
     const ilObj = TURKIYE_ILLER.find((x) => x.ad.toLowerCase() === ilName.toLowerCase());
-    if (ilObj) map.flyTo({ center: ilObj.center, zoom: ilObj.ad === "Amasya" ? 13 : 10.5, pitch: is3D ? 45 : 0 });
+    if (Number.isFinite(optLon) && Number.isFinite(optLat) && optLon > 25 && optLat > 34) {
+      map.flyTo({ center: [optLon, optLat], zoom: ilName === "Amasya" ? 13 : 10.5, pitch: is3D ? 45 : 0 });
+    } else if (ilObj) {
+      map.flyTo({ center: ilObj.center, zoom: ilObj.ad === "Amasya" ? 13 : 10.5, pitch: is3D ? 45 : 0 });
+    }
     await loadIlceler(ilSel.value);
   });
 
@@ -2021,6 +2037,25 @@ document.addEventListener("DOMContentLoaded", () => {
         return false;
       }
     }
+
+    // Sunucu çoklu-host TKGMService yedek sorgusu
+    try {
+      const res = await fetch(
+        `/api/tkgm/parsel/ada?mahalleId=${encodeURIComponent(mahId)}&ada=${encodeURIComponent(ada)}&parsel=${encodeURIComponent(parselNo)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setStatus("");
+        renderParcelKarne(data);
+        return true;
+      }
+      if (res.status === 404) {
+        setStatus(`Seçili mahallede ${ada}/${parselNo} parseli bulunamadı.`, "warn");
+        return false;
+      }
+    } catch {}
+
+    setStatus("Canlı TKGM ada/parsel sorgusu yanıt vermedi; tekrar deneyin.", "risk");
     return false;
   }
 
@@ -2450,7 +2485,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Load 9 risk overlays + admin lists in background
-    await Promise.allSettled([loadIller(), ensureCevreLayersLoaded(), runOsbSearch()]);
+    loadIller();
+    await Promise.allSettled([ensureCevreLayersLoaded(), runOsbSearch()]);
 
     const params = new URLSearchParams(window.location.search);
     const latP = Number(params.get("lat"));
@@ -2662,27 +2698,47 @@ document.addEventListener("DOMContentLoaded", () => {
     const mahId = mahSel.value;
     const ada = adaInput.value.trim();
     const parselNo = parselInput.value.trim();
-
-    if (tkgmLiveMode && mahId && ada && parselNo) {
-      const ok = await queryLiveTkgmByAda(mahId, ada, parselNo);
-      if (ok) return;
-    }
-
     const ilName = ilSel.selectedOptions[0]?.dataset?.name || ilSel.value;
     const ilceName = ilceSel.selectedOptions[0]?.dataset?.name || ilceSel.value;
     const mahName = mahSel.selectedOptions[0]?.dataset?.name || mahSel.value;
+
+    if (!ada || !parselNo) {
+      setStatus("Lütfen Ada ve Parsel numarasını eksiksiz girin.", "warn");
+      return;
+    }
+
+    if (tkgmLiveMode && /^\d+$/.test(mahId)) {
+      const ok = await queryLiveTkgmByAda(mahId, ada, parselNo);
+      if (ok) return;
+    } else if (ilName && ilceName && mahName) {
+      setStatus("TKGMService ile il/ilçe/mahalle çözümlenip parsel sorgulanıyor...", "info");
+      try {
+        const res = await fetch("/api/tkgm/sorgula-isim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ il: ilName, ilce: ilceName, mahalle: mahName, ada, parsel: parselNo })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setStatus("");
+          renderParcelKarne(data);
+          return;
+        }
+      } catch {}
+    }
+
     const localMatch = PARCELS.find(
       (p) =>
         (!ilName || p.il === ilName) &&
         (!ilceName || p.ilce === ilceName) &&
         (!mahName || p.mahalle === mahName) &&
-        (!ada || p.ada === ada) &&
-        (!parselNo || p.parsel === parselNo)
+        p.ada === ada &&
+        p.parsel === parselNo
     );
     if (localMatch) {
       await selectLocalParcel(localMatch);
-    } else if (!ada || !parselNo) {
-      setStatus("Lütfen Mahalle, Ada ve Parsel numarasını eksiksiz girin veya haritaya tıklayın.", "warn");
+    } else {
+      setStatus(`${ilName || ""} / ${mahName || ""} ${ada}/${parselNo} için parsel bulunamadı.`, "warn");
     }
   });
 
@@ -2925,4 +2981,5 @@ document.addEventListener("DOMContentLoaded", () => {
     toggleMap3DTerrain(map, is3D, { pitch: 52, bearing: -18, exaggeration: 1.4 });
   });
   btnBasemap.addEventListener("click", () => applyBasemap(basemapIndex + 1));
+  loadIller();
 });

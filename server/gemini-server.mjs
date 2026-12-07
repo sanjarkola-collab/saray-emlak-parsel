@@ -45,8 +45,10 @@ import {
   buildTkgmCoordUrl,
   buildTkgmAdaParselUrl,
   issueTkgmCihazBilet,
-  consumeTkgmCihazBilet
+  consumeTkgmCihazBilet,
+  normalizeTkgmFeature
 } from "./modules/tkgm-live.mjs";
+import { tkgmService } from "./modules/tkgm-service.mjs";
 import {
   getVectorTile,
   getPostgisStatus,
@@ -1263,6 +1265,142 @@ const server = http.createServer(async (req, res) => {
       if (!resTakip) return sendJson(res, 400, { error: "parcelId zorunludur" });
       const items = listTakipler();
       return sendJson(res, 200, { ok: true, ...resTakip, items });
+    }
+
+    // 28. TKGMService İsimden Ada/Parsel Çözümleme & Toplu Parsel Sorgulama
+    if (req.method === "POST" && urlPath === "/api/tkgm/sorgula-isim") {
+      const body = parseJsonBody(await readBody(req));
+      const { il, ilce, mahalle, mahalleId, ada, parsel } = body || {};
+      if (!ada || !parsel || (!mahalleId && (!il || !ilce || !mahalle))) {
+        return sendJson(res, 400, { error: "İl, ilçe, mahalle (veya mahalleId), ada ve parsel zorunludur." });
+      }
+      const out = await tkgmService.resolveAndQueryParcel({ il, ilce, mahalle, mahalleId, ada, parsel });
+      if (out.error && !out.feature) {
+        return sendJson(res, out.statusCode || 404, { error: out.error });
+      }
+      if (!out.feature) {
+        return sendJson(res, 404, { error: `${out.resolved?.mahalle || mahalle} içinde ${ada}/${parsel} parseli bulunamadı.` });
+      }
+      const normalized = await normalizeTkgmFeature(out.feature);
+      const enriched = await enrichWithKeosImar(normalized);
+      upsertPostgisParcel(enriched).catch(() => {});
+      return sendJson(res, 200, { ok: true, resolved: out.resolved, ...enriched });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/tkgm/toplu-sorgu") {
+      const body = parseJsonBody(await readBody(req));
+      const items = Array.isArray(body?.items) ? body.items : [];
+      if (!items.length) {
+        return sendJson(res, 400, { error: "Sorgulanacak parsel listesi (items) zorunludur." });
+      }
+      const batch = await tkgmService.batchParcelInquiry(items);
+      const results = [];
+      for (const row of batch) {
+        if (row.ok && row.feature) {
+          const norm = await normalizeTkgmFeature(row.feature);
+          results.push({ index: row.index, ok: true, resolved: row.resolved, parcel: norm });
+        } else {
+          results.push({ index: row.index, ok: false, input: row.input, error: row.error || "Bulunamadı" });
+        }
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        toplam: results.length,
+        bulunan: results.filter((r) => r.ok).length,
+        results
+      });
+    }
+
+    // 29. 2026 PropTech Hesaplayıcılar (LİHKAB, SGK İnşaat Maliyeti, Tiny House 5403)
+    if (req.method === "POST" && urlPath === "/api/hesapla/pro") {
+      const body = parseJsonBody(await readBody(req));
+      const tip = String(body?.tip || "").trim();
+
+      if (tip === "lihkab") {
+        const alanM2 = Math.max(50, Number(body.alanM2 || 1000));
+        const islem = String(body.islem || "aplikasyon");
+        const katsayi = alanM2 <= 1000 ? 1 : alanM2 <= 5000 ? 1.35 : alanM2 <= 20000 ? 1.75 : 2.25;
+        const bazlar = {
+          aplikasyon: { ad: "Aplikasyon (Sınır Tespiti)", baz: 4850, doner: 1450 },
+          cins_degisikligi: { ad: "Cins Değişikliği (Yapılı/Yapısız)", baz: 6900, doner: 2100 },
+          birlestirme: { ad: "Tevhid / Birleştirme", baz: 7600, doner: 2400 },
+          irtifak: { ad: "İrtifak Hakkı Tesisi", baz: 5400, doner: 1750 }
+        };
+        const cfg = bazlar[islem] || bazlar.aplikasyon;
+        const lihkabUcretiTl = Math.round(cfg.baz * katsayi);
+        const donerSermayeTl = Math.round(cfg.doner * (katsayi > 1.5 ? 1.2 : 1));
+        const kdvTl = Math.round(lihkabUcretiTl * 0.2);
+        return sendJson(res, 200, {
+          ok: true,
+          tip,
+          islemAd: cfg.ad,
+          alanM2,
+          lihkabUcretiTl,
+          kdvTl,
+          donerSermayeTl,
+          toplamTl: lihkabUcretiTl + kdvTl + donerSermayeTl
+        });
+      }
+
+      if (tip === "sgk_insaat") {
+        const insaatM2 = Math.max(40, Number(body.insaatM2 || 250));
+        const sinif = String(body.yapiSinifi || "3B");
+        const birimMap = { "3A": 14400, "3B": 17100, "4A": 21500, "4B": 25800 };
+        const birimMaliyetTl = birimMap[sinif] || birimMap["3B"];
+        const toplamMaliyetTl = Math.round(insaatM2 * birimMaliyetTl);
+        const asgariIscilikMatrahTl = Math.round(toplamMaliyetTl * 0.0675);
+        const sgkPrimiTl = Math.round(asgariIscilikMatrahTl * 0.375);
+        const ruhsatHarciTl = Math.round(toplamMaliyetTl * 0.012);
+        return sendJson(res, 200, {
+          ok: true,
+          tip,
+          yapiSinifi: sinif,
+          insaatM2,
+          birimMaliyetTl,
+          toplamMaliyetTl,
+          asgariIscilikMatrahTl,
+          sgkPrimiTl,
+          ruhsatHarciTl
+        });
+      }
+
+      if (tip === "tiny_house") {
+        const alanM2 = Math.max(50, Number(body.alanM2 || 1000));
+        const buyukOva = Boolean(body.buyukOva);
+        const yolVar = body.yolVar !== false;
+        const yapiTipi = String(body.yapiTipi || "tekerlekli"); // tekerlekli | prefabrik
+        let skor = 65;
+        const notlar = [];
+        if (buyukOva) {
+          skor -= 30;
+          notlar.push("Büyük Ova Koruma Alanı içinde sabit yapılaşma Tarım Bakanlığı iznine tabidir.");
+        } else {
+          skor += 10;
+          notlar.push("Büyük Ova kısıtı dışında.");
+        }
+        if (yolVar) {
+          skor += 15;
+          notlar.push("Kadastral yola cephe bulunması erişim ve izin süreçlerini kolaylaştırır.");
+        } else {
+          skor -= 20;
+          notlar.push("Kadastral yol cephesi olmadan resmi yapı izni verilemez.");
+        }
+        if (yapiTipi === "tekerlekli") {
+          skor += 10;
+          notlar.push("O2 belgeli/plakalı tekerlekli Tiny House konaklama amaçlı geçici kullanım sayılabilir; belediye zabıta/il özel idare kuralları teyit edilmelidir.");
+        } else if (alanM2 < 5000) {
+          skor -= 25;
+          notlar.push("Sabit prefabrik/bağ evi için 5403 ve Plansız Alanlar Yönetmeliği kapsamında asgari 5.000 m² tarım parseli aranır.");
+        } else {
+          skor += 12;
+          notlar.push("5.000 m² üzeri parselde %5 emsal (max 250 m²) bağ evi ruhsatı değerlendirilebilir.");
+        }
+        skor = Math.max(10, Math.min(96, skor));
+        const durum = skor >= 75 ? "Uygun / Değerlendirilebilir" : skor >= 50 ? "Koşullu / İzin Gerekli" : "Riskli / Kısıtlı";
+        return sendJson(res, 200, { ok: true, tip, skor, durum, notlar });
+      }
+
+      return sendJson(res, 400, { error: "Geçersiz hesaplama tipi (lihkab | sgk_insaat | tiny_house)." });
     }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;
