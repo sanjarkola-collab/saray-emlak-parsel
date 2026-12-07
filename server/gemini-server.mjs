@@ -1,5 +1,6 @@
 import http from "node:http";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runFailoverCompletion, getFailoverStatus } from "./failover-engine.mjs";
@@ -1443,6 +1444,25 @@ const server = http.createServer(async (req, res) => {
   fs.createReadStream(fullPath).pipe(res);
 });
 
-server.listen(PORT, () => {
-  console.log(`Saray Emlak Parsel Platformu v2 (SQLite + EMLAK Modülleri + Failover): http://127.0.0.1:${PORT}`);
+const HOST = process.env.HOST || "0.0.0.0";
+
+function getLanIpv4() {
+  try {
+    const nets = os.networkInterfaces();
+    for (const addrs of Object.values(nets)) {
+      for (const a of addrs || []) {
+        if (a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")) {
+          return a.address;
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
+server.listen(PORT, HOST, () => {
+  const lanIp = getLanIpv4();
+  console.log(`Saray Emlak Parsel Platformu v2 (SQLite + EMLAK Modülleri + Failover):`);
+  console.log(`  Yerel : http://127.0.0.1:${PORT}`);
+  if (lanIp) console.log(`  Yerel Ag (LAN): http://${lanIp}:${PORT}`);
 });
