@@ -83,12 +83,16 @@
       <div class="grid-2-resp" style="gap:10px;margin-bottom:14px;">
         <div>
           <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Danışman / Ofis (Outro)</label>
-          <input type="text" id="agent-name" value="Saray Emlak Gayrimenkul · Amasya" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" />
+          <select id="agent-preset" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;margin-bottom:6px;">
+            <option value="zeki">Broker Zeki YILDIZELİ · +90 546 913 23 71</option>
+            <option value="sencer">Broker Kağan Sencer KÖKSAL · +90 540 780 01 01</option>
+          </select>
+          <input type="text" id="agent-name" value="Saray Emlak · Broker Zeki YILDIZELİ (Yetki: 0500073)" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);" />
         </div>
         <div>
           <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Telefon &amp; Seslendirme Dili</label>
           <div style="display:flex;gap:6px;margin-top:4px;">
-            <input type="text" id="agent-phone" value="+90 358 000 00 00" style="flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);" />
+            <input type="text" id="agent-phone" value="+90 546 913 23 71 · Ofis: (358) 212 25 05" style="flex:1;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--line-2);" />
             <select id="voice-lang" style="padding:9px 8px;border-radius:10px;border:1px solid var(--line-2);">
               <option value="tr">TR</option>
               <option value="en">EN</option>
@@ -128,8 +132,20 @@
     }
 
     const sel = document.getElementById("drone-parcel-sel");
+    const agentPreset = document.getElementById("agent-preset");
     const agentName = document.getElementById("agent-name");
     const agentPhone = document.getElementById("agent-phone");
+
+    agentPreset?.addEventListener("change", () => {
+      if (agentPreset.value === "sencer") {
+        agentName.value = "Saray Emlak · Broker Kağan Sencer KÖKSAL (Yetki: 0500073)";
+        agentPhone.value = "+90 540 780 01 01 · Ofis: (358) 212 25 05";
+      } else {
+        agentName.value = "Saray Emlak · Broker Zeki YILDIZELİ (Yetki: 0500073)";
+        agentPhone.value = "+90 546 913 23 71 · Ofis: (358) 212 25 05";
+      }
+      agentName.dispatchEvent(new Event("input"));
+    });
     const voiceLang = document.getElementById("voice-lang");
     const ttsScript = document.getElementById("tts-script");
     const ffmpegCmd = document.getElementById("ffmpeg-cmd");

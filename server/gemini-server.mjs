@@ -54,6 +54,11 @@ const ROUTE_ALIASES = {
   "/fiyat-analizi": "/fiyat-analizi.html",
   "/drone": "/drone.html",
   "/portfoy": "/portfoy.html",
+  "/araclar": "/araclar.html",
+  "/ilan-aciklamasi": "/araclar.html",
+  "/ilan-gorselleri": "/araclar.html",
+  "/ilan-kontrolu": "/araclar.html",
+  "/hesapla": "/hesapla.html",
   "/ihale": "/ihaleler.html",
   "/ihale-takip": "/ihaleler.html",
   "/ihaleler": "/ihaleler.html",
@@ -126,6 +131,13 @@ const server = http.createServer(async (req, res) => {
       const status = getFailoverStatus();
       return sendJson(res, 200, {
         marka: "Saray Emlak Gayrimenkul",
+        yetkiBelgeNo: "0500073",
+        vergiDairesi: "Amasya Vergi Dairesi",
+        ofisTel: "(358) 212 25 05",
+        brokers: [
+          { ad: "Broker Zeki YILDIZELİ", tel: "+90 546 913 23 71" },
+          { ad: "Broker Kağan Sencer KÖKSAL", tel: "+90 540 780 01 01" }
+        ],
         odakBolge: "Amasya (7 İlçe) & Türkiye Geneli (81 İl, 973 İlçe)",
         sahibindenMagaza: "https://sarayemlakamasya.sahibinden.com/",
         failover: true,
