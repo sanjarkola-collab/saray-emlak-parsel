@@ -112,6 +112,11 @@
         <strong style="font-size:12px;display:block;margin-bottom:6px;color:var(--navy);">FFmpeg 60fps Export Komutu</strong>
         <div id="ffmpeg-cmd" class="code-box">Hazırlanıyor...</div>
       </div>
+
+      <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="button" id="btn-record-webm" class="btn btn-accent">● Tarayıcıda Canlı WebM Kaydet (6 sn)</button>
+        <span id="webm-status" style="font-size:12px;color:var(--ink-2);"></span>
+      </div>
     </div>
 
     <div class="canvas-stage">
@@ -272,9 +277,41 @@
       ctx.font = "11px sans-serif";
       ctx.fillText(`${p.il} / ${p.ilce} · ${p.alanM2} m² · ${agentPhone.value}`, 20, h - 20);
 
-      requestAnimationFrame(draw);
+    requestAnimationFrame(draw);
     }
     draw();
+
+    const btnRecordWebm = document.getElementById("btn-record-webm");
+    const webmStatus = document.getElementById("webm-status");
+    btnRecordWebm?.addEventListener("click", () => {
+      if (typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+        webmStatus.textContent = "Tarayıcınız MediaRecorder / captureStream desteklemiyor.";
+        return;
+      }
+      const p = PARCELS.find((x) => x.id === sel.value) || PARCELS[0];
+      const stream = canvas.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      const chunks = [];
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `saray-emlak-drone-${p.ada}-${p.parsel}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        btnRecordWebm.disabled = false;
+        webmStatus.textContent = "✓ WebM videosu indirildi.";
+      };
+      btnRecordWebm.disabled = true;
+      webmStatus.textContent = "Kayıt sürüyor (6 sn)...";
+      rec.start();
+      setTimeout(() => { if (rec.state === "recording") rec.stop(); }, 6000);
+    });
   </script>
 </body>
 </html>

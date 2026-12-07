@@ -69,6 +69,8 @@
         <button type="button" class="map-pill" id="pill-layers">Katmanlar</button>
         <button type="button" class="map-pill" id="pill-measure">Ölçüm</button>
         <button type="button" class="map-pill" id="pill-history">Sorgulananlar</button>
+        <button type="button" class="map-pill" id="pill-favorites">★ Favoriler <span id="fav-count-badge" class="pill-badge">0</span></button>
+        <button type="button" class="map-pill" id="pill-watchlist">🔔 Takip <span id="watch-count-badge" class="pill-badge">0</span></button>
         <button type="button" class="map-pill" id="pill-print" title="Yazdır / PDF">Yazdır / PDF</button>
       </div>
 
@@ -157,6 +159,9 @@
         </form>
 
         <div id="panel-body" style="display:none;"></div>
+
+        <div id="favorites-drawer" class="saved-drawer" style="display:none;"></div>
+        <div id="watchlist-drawer" class="saved-drawer" style="display:none;"></div>
 
         <div class="layer-drawer" id="layer-drawer" style="display:none;">
           <div class="layer-section">

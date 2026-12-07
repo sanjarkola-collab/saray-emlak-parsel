@@ -15,6 +15,13 @@ import {
   toggleMap3DTerrain
 } from "./lib/terrain-profile.js";
 import { queryTkgmNoktaHybrid, queryTkgmParselHybrid } from "./lib/tkgm-cihaz.js";
+import {
+  extractCornerCoordinates,
+  parcelToDxf,
+  parcelToGpx,
+  parcelToCoordsCsv,
+  build3dExtrusionFeature
+} from "./lib/parcel-pro-tools.js";
 
 const TIKLA_SORGU_KEY = "saray_tikla_sorgu";
 const PURPOSE_MODES_ORDER = ["Genel", "Yaşam Alanı", "Yatırım", "Tarım", "Enerji"];
@@ -213,6 +220,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const pillLayers = document.getElementById("pill-layers");
   const layerDrawer = document.getElementById("layer-drawer");
   const pillHistory = document.getElementById("pill-history");
+  const pillFavorites = document.getElementById("pill-favorites");
+  const pillWatchlist = document.getElementById("pill-watchlist");
+  const favCountBadge = document.getElementById("fav-count-badge");
+  const watchCountBadge = document.getElementById("watch-count-badge");
+  const favoritesDrawer = document.getElementById("favorites-drawer");
+  const watchlistDrawer = document.getElementById("watchlist-drawer");
   const pillMeasure = document.getElementById("pill-measure");
   const pillPrint = document.getElementById("pill-print");
   const measureBox = document.getElementById("measure-box");
@@ -279,6 +292,63 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const queriedMap = new Map([[PARCELS[0].id, PARCELS[0]]]);
   const enrichmentCache = new Map();
+  let show3dBuilding = true;
+  let showTravelRoutes = false;
+  let currentEnergyMod = "lisanssiz_satis";
+  let currentKatAdedi = 4;
+  let favGroups = [{ id: "genel", ad: "Genel Favoriler" }];
+  const savedFavMap = new Map();
+  const savedWatchMap = new Map();
+
+  async function refreshSavedBadges() {
+    try {
+      const [favRes, watchRes] = await Promise.allSettled([
+        fetch("/api/favori").then((r) => (r.ok ? r.json() : null)),
+        fetch("/api/takip").then((r) => (r.ok ? r.json() : null))
+      ]);
+      if (favRes.status === "fulfilled" && favRes.value?.items) {
+        savedFavMap.clear();
+        favRes.value.items.forEach((it) => savedFavMap.set(it.parcel_id, it));
+        if (Array.isArray(favRes.value.gruplar)) favGroups = favRes.value.gruplar;
+        if (favCountBadge) favCountBadge.textContent = String(savedFavMap.size);
+      }
+      if (watchRes.status === "fulfilled" && watchRes.value?.items) {
+        savedWatchMap.clear();
+        watchRes.value.items.forEach((it) => savedWatchMap.set(it.parcel_id, it));
+        if (watchCountBadge) watchCountBadge.textContent = String(savedWatchMap.size);
+      }
+    } catch {}
+  }
+
+  function update3dBuildingLayer(parcel, kat = currentKatAdedi, taksOverride = null) {
+    const src = map.getSource("building-3d-source");
+    if (!src || !parcel?.polygon?.length) return;
+    if (!show3dBuilding) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    const edgeStats = computeEdgeLengthsAndSetbacks(parcel.rawGeoJson?.geometry || parcel.polygon, parcel);
+    const t = taksOverride != null ? Number(taksOverride) : Number(parcel.taks || 0.35);
+    const alan = Number(parcel.alanM2 || 0);
+    const tabanM2 = Math.round(alan * t);
+    const toplamInsaatM2 = Math.round(tabanM2 * kat);
+    const built = build3dExtrusionFeature(edgeStats.envelopeCoords || [], {
+      katAdedi: kat,
+      tabanM2,
+      toplamInsaatM2
+    });
+    src.setData(built.geojson);
+  }
+
+  function updateTravelRoutesLayer(ulasimData) {
+    const src = map.getSource("travel-routes-source");
+    if (!src) return;
+    if (!showTravelRoutes || !ulasimData?.routesGeoJson) {
+      src.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    src.setData(ulasimData.routesGeoJson);
+  }
 
   function setStatus(msg, tone = "info") {
     if (!statusEl) return;
@@ -436,6 +506,9 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+    update3dBuildingLayer(p, currentKatAdedi);
+    showTravelRoutes = false;
+    updateTravelRoutesLayer(null);
 
     if (p.bbox && p.bbox.length === 4) {
       map.fitBounds(
@@ -775,7 +848,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const geom = parcel.rawGeoJson?.geometry || (parcel.polygon?.length ? { type: "Polygon", coordinates: [parcel.polygon] } : null);
     const tur = parcel.kanun5403 ? "tarla" : "arsa";
 
-    const [raporRes, profilRes, depremRes, cevreRes, gesRes, piyasaRes, ihaleRes] = await Promise.allSettled([
+    const [raporRes, profilRes, depremRes, cevreRes, gesRes, piyasaRes, ihaleRes, tarimRes, enerjiRes, eplanRes, ulasimRes, fiyatKartRes] = await Promise.allSettled([
       fetch("/api/parsel/rapor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -794,7 +867,55 @@ document.addEventListener("DOMContentLoaded", () => {
       ).then((r) => (r.ok ? r.json() : null)),
       fetch(
         `/api/ihaleler/eslesme?il=${encodeURIComponent(parcel.il || "")}&ilce=${encodeURIComponent(parcel.ilce || "")}&mahalle=${encodeURIComponent(parcel.mahalle || "")}&ada=${encodeURIComponent(parcel.ada || "")}&parsel=${encodeURIComponent(parcel.parsel || "")}&lng=${encodeURIComponent(lng)}&lat=${encodeURIComponent(lat)}`
-      ).then((r) => (r.ok ? r.json() : null))
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/tarim/analiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          il: parcel.il || "Amasya",
+          ilce: parcel.ilce || "Merkez",
+          alanM2: Number(parcel.alanM2 || 5000),
+          nitelik: parcel.nitelik || "Tarla",
+          rakimM: Number(parcel.rakimM || 420),
+          egimPct: Number(parcel.egimPct || 5),
+          baki: parcel.baki || "Güney"
+        })
+      }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/enerji", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alanM2: Number(parcel.alanM2 || 5000),
+          gesKwhKwp: Number(parcel.gesKwhKwp || 1480),
+          egimPct: Number(parcel.egimPct || 6),
+          baki: parcel.baki || "Güney",
+          nitelik: parcel.nitelik || "Tarla",
+          mod: currentEnergyMod
+        })
+      }).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `/api/eplan/parsel?il=${encodeURIComponent(parcel.il || "Amasya")}&ilce=${encodeURIComponent(parcel.ilce || "Merkez")}&mahalle=${encodeURIComponent(parcel.mahalle || "")}&imarDurumu=${encodeURIComponent(parcel.imarDurumu || "")}&nitelik=${encodeURIComponent(parcel.nitelik || "")}&alanM2=${encodeURIComponent(parcel.alanM2 || 1000)}&lng=${encodeURIComponent(lng)}&lat=${encodeURIComponent(lat)}`
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `/api/ulasim?lng=${encodeURIComponent(lng)}&lat=${encodeURIComponent(lat)}&il=${encodeURIComponent(parcel.il || "Amasya")}&ilce=${encodeURIComponent(parcel.ilce || "Merkez")}&parcelId=${encodeURIComponent(parcel.id || "")}`
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/fiyat/parsel-kart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          il: parcel.il || "Amasya",
+          ilce: parcel.ilce || "Merkez",
+          mahalle: parcel.mahalle || "",
+          alanM2: Number(parcel.alanM2 || 1000),
+          imarDurumu: parcel.imarDurumu || "",
+          nitelik: parcel.nitelik || "Arsa",
+          egimPct: Number(parcel.egimPct || 5),
+          taks: Number(parcel.taks || 0.3),
+          kaks: Number(parcel.kaks || 1.2),
+          depremRiski: parcel.depremRiski || "Orta",
+          piyasaM2: Number(parcel.fiyatM2 || 0)
+        })
+      }).then((r) => (r.ok ? r.json() : null))
     ]);
 
     let profil = profilRes.status === "fulfilled" ? profilRes.value : null;
@@ -819,7 +940,12 @@ document.addEventListener("DOMContentLoaded", () => {
       cevre: cevreRes.status === "fulfilled" ? cevreRes.value : null,
       ges: gesRes.status === "fulfilled" ? gesRes.value : null,
       piyasa: piyasaRes.status === "fulfilled" ? piyasaRes.value : null,
-      ihale: ihaleRes.status === "fulfilled" ? ihaleRes.value : null
+      ihale: ihaleRes.status === "fulfilled" ? ihaleRes.value : null,
+      tarim: tarimRes.status === "fulfilled" ? tarimRes.value : null,
+      enerji: enerjiRes.status === "fulfilled" ? enerjiRes.value : null,
+      eplan: eplanRes.status === "fulfilled" ? eplanRes.value : null,
+      ulasim: ulasimRes.status === "fulfilled" ? ulasimRes.value : null,
+      fiyatKart: fiyatKartRes.status === "fulfilled" ? fiyatKartRes.value : null
     };
 
     enrichmentCache.set(cacheKey, result);
@@ -914,8 +1040,40 @@ document.addEventListener("DOMContentLoaded", () => {
         .join("");
 
       const gmapsUrl = `https://www.google.com/maps?q=${Number(enriched.center?.[1] ?? 0)},${Number(enriched.center?.[0] ?? 0)}`;
+      const isFav = savedFavMap.has(enriched.id);
+      const isWatch = savedWatchMap.has(enriched.id);
+      const favEntry = savedFavMap.get(enriched.id);
+      const fk = enrich?.fiyatKart;
+      const groupOpts = favGroups
+        .map((g) => `<option value="${esc(g.id)}" ${favEntry?.grup_id === g.id ? "selected" : ""}>${esc(g.ad)}</option>`)
+        .join("");
+
       return `
         ${loadingNote}
+        <div class="pro-action-bar">
+          <button type="button" id="btn-toggle-fav" class="btn ${isFav ? "btn-accent" : "btn-ghost"} btn-sm">${isFav ? "★ Favoride" : "☆ Favoriye Ekle"}</button>
+          <button type="button" id="btn-toggle-watch" class="btn ${isWatch ? "btn-primary" : "btn-ghost"} btn-sm">${isWatch ? "🔔 Takipte" : "🔕 Takip Et"}</button>
+          <button type="button" id="btn-toggle-3d-mass" class="btn ${show3dBuilding ? "btn-primary" : "btn-ghost"} btn-sm">🏗️ 3B Kütle</button>
+          <button type="button" id="btn-toggle-routes" class="btn ${showTravelRoutes ? "btn-primary" : "btn-ghost"} btn-sm">🛣️ Rotalar</button>
+        </div>
+
+        ${
+          fk
+            ? `<div class="karne-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <h4 style="margin:0;">İzahatlı Parsel Değer Bandı</h4>
+                  <span class="factor-chip pos">Güven %${fk.guvenSkoru}</span>
+                </div>
+                <div class="price-card-band">
+                  <div class="price-band-box"><small>Alt Bant</small><b>${formatTRY(fk.toplamMinTl)}</b><small>${fk.birimMinTl.toLocaleString("tr-TR")} ₺/m²</small></div>
+                  <div class="price-band-box mid"><small>Orta Değer</small><b>${formatTRY(fk.toplamOrtaTl)}</b><small>${fk.birimOrtaTl.toLocaleString("tr-TR")} ₺/m²</small></div>
+                  <div class="price-band-box"><small>Üst Bant</small><b>${formatTRY(fk.toplamMaxTl)}</b><small>${fk.birimMaxTl.toLocaleString("tr-TR")} ₺/m²</small></div>
+                </div>
+                <div>${(fk.etkenler || []).map((e) => `<span class="factor-chip ${e.etkiPct >= 0 ? "pos" : "neg"}">${esc(e.ad)} (${e.etkiPct >= 0 ? "+" : ""}${e.etkiPct}%)</span>`).join("")}</div>
+              </div>`
+            : ""
+        }
+
         <div class="karne-card">
           <h4>${esc(modeCfg.mode)} Modu · ${esc(modeCfg.summaryLabel)}</h4>
           <div style="color:var(--ink-2);margin-bottom:6px;">${esc(modeCfg.description)}</div>
@@ -924,14 +1082,27 @@ document.addEventListener("DOMContentLoaded", () => {
             <button type="button" id="btn-ai-analyze" class="btn btn-primary btn-sm">✦ AI Asistan ile Sor</button>
             <button type="button" id="btn-karne-print" class="btn btn-ghost btn-sm">Yazdır / PDF</button>
             <a href="${esc(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Google Haritalar ↗</a>
+            <button type="button" id="btn-dl-dxf" class="btn btn-ghost btn-sm">DXF (AutoCAD)</button>
+            <button type="button" id="btn-dl-gpx" class="btn btn-ghost btn-sm">GPX İndir</button>
             <button type="button" id="btn-dl-kml" class="btn btn-ghost btn-sm">KML İndir</button>
             <button type="button" id="btn-dl-geojson" class="btn btn-ghost btn-sm">GeoJSON İndir</button>
+            <button type="button" id="btn-dl-csv" class="btn btn-ghost btn-sm">Koordinat CSV</button>
             <button type="button" id="btn-copy-link" class="btn btn-ghost btn-sm">Link Kopyala</button>
-            <a href="belge-merkezi.html?id=${encodeURIComponent(enriched.id)}" id="lnk-belge-merkezi" class="btn btn-ghost btn-sm">Belge Merkezi / Ekspertiz</a>
+            <a href="belge-merkezi.html?id=${encodeURIComponent(enriched.id)}" id="lnk-belge-merkezi" class="btn btn-ghost btn-sm" style="grid-column:span 2;">Belge Merkezi / Ekspertiz Karnesi →</a>
           </div>
           <div style="margin-top:7px;">
             <a href="drone.html?id=${encodeURIComponent(enriched.id)}" class="btn btn-ghost btn-sm" style="width:100%;">Sanal Drone Videosu Oluştur →</a>
           </div>
+        </div>
+
+        <div class="karne-card">
+          <h4>Klasör &amp; Parsel Notu (SQLite)</h4>
+          <div style="display:flex;gap:6px;margin-bottom:6px;">
+            <select id="fav-group-select" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:8px;font-size:12px;">${groupOpts}</select>
+            <button type="button" id="btn-new-fav-group" class="btn btn-ghost btn-sm">+ Klasör</button>
+          </div>
+          <textarea id="parcel-note-input" rows="2" placeholder="Bu parsel için saha veya müşteri notu..." style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px;">${esc(favEntry?.not_metin || "")}</textarea>
+          <button type="button" id="btn-save-parcel-note" class="btn btn-primary btn-sm" style="width:100%;margin-top:5px;">Notu &amp; Klasörü Kaydet</button>
         </div>
 
         <div class="karne-card">
@@ -962,6 +1133,8 @@ document.addEventListener("DOMContentLoaded", () => {
             )
             .join("");
 
+      const ulasimItems = enrich?.ulasim?.items || [];
+      const corners = extractCornerCoordinates(enriched.rawGeoJson?.geometry || enriched.polygon);
       return `
         ${loadingNote}
         <div class="karne-card">
@@ -973,14 +1146,43 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <div class="karne-card">
-          <h4>Stratejik Ulaşım Mesafeleri</h4>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h4 style="margin:0;">Ulaşım &amp; Erişilebilirlik</h4>
+            <button type="button" id="btn-show-routes-map" class="btn btn-ghost btn-sm">${showTravelRoutes ? "Rotaları Gizle" : "Haritada Göster"}</button>
+          </div>
           ${
-            yakin
+            ulasimItems.length
+              ? ulasimItems
+                  .map(
+                    (it) => `<div class="karne-kv"><span>${esc(it.kategori)}: ${esc(it.ad)}</span><b>${it.mesafeKm} km · ~${it.aracDk} dk</b></div>`
+                  )
+                  .join("")
+              : yakin
               ? `<div class="karne-kv"><span>Karayolu</span><b>${esc(yakin.karayolu?.ad)} (${esc(numOr(yakin.karayolu?.mesafeKm))} km)</b></div>
-                 <div class="karne-kv"><span>Demiryolu</span><b>${esc(yakin.demiryolu?.ad)} (${esc(numOr(yakin.demiryolu?.mesafeKm))} km)</b></div>
-                 <div class="karne-kv"><span>Havalimanı</span><b>${esc(yakin.havalimani?.ad)} (${esc(numOr(yakin.havalimani?.mesafeKm))} km)</b></div>
-                 <div class="karne-kv"><span>Liman</span><b>${esc(yakin.liman?.ad)} (${esc(numOr(yakin.liman?.mesafeKm))} km)</b></div>`
+                 <div class="karne-kv"><span>Havalimanı</span><b>${esc(yakin.havalimani?.ad)} (${esc(numOr(yakin.havalimani?.mesafeKm))} km)</b></div>`
               : `<div style="color:var(--ink-3);">Ulaşım mesafeleri hesaplanıyor...</div>`
+          }
+        </div>
+
+        <div class="karne-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h4 style="margin:0;">Tapu Köşe Koordinatları (WGS84 / DMS / UTM)</h4>
+            <button type="button" id="btn-copy-utm" class="btn btn-ghost btn-sm">UTM Kopyala</button>
+          </div>
+          ${
+            corners.length
+              ? `<table class="coord-table">
+                  <thead><tr><th>#</th><th>Enlem / Boylam</th><th>UTM</th><th>Kenar</th></tr></thead>
+                  <tbody>
+                    ${corners
+                      .slice(0, 8)
+                      .map(
+                        (c) => `<tr><td>K${c.no}</td><td>${c.lat}, ${c.lon}<br/><small style="color:var(--ink-3);">${esc(c.dmsLat)} ${esc(c.dmsLon)}</small></td><td>${c.utm.zone}N<br/>${c.utm.easting} / ${c.utm.northing}</td><td>${c.edgeLenM} m</td></tr>`
+                      )
+                      .join("")}
+                  </tbody>
+                </table>`
+              : `<div style="color:var(--ink-3);">Poligon köşe verisi yok.</div>`
           }
         </div>
 
@@ -1010,6 +1212,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <input type="range" id="sim-taks" min="0.05" max="0.80" step="0.05" value="${Number(enriched.taks || 0.35)}" style="width:100%;margin-bottom:6px;" />
           <label style="display:flex;justify-content:space-between;"><span>KAKS (Emsal)</span><b id="sim-kaks-val">${Number(enriched.kaks || 1.4).toFixed(2)}</b></label>
           <input type="range" id="sim-kaks" min="0.10" max="3.00" step="0.05" value="${Number(enriched.kaks || 1.4)}" style="width:100%;margin-bottom:6px;" />
+          <label style="display:flex;justify-content:space-between;"><span>3B Kütle Kat Adedi</span><b id="sim-kat-val">${currentKatAdedi} Kat</b></label>
+          <input type="range" id="sim-kat" min="1" max="12" step="1" value="${currentKatAdedi}" style="width:100%;margin-bottom:6px;" />
           <div id="sim-imar-out" style="font-weight:700;color:var(--navy);"></div>
         </div>
 
@@ -1043,8 +1247,30 @@ document.addEventListener("DOMContentLoaded", () => {
     if (currentKarneTab === "cdp") {
       const plans = enrich?.rapor?.plans || [];
       const buyume = enrich?.profil?.sections?.buyume;
+      const eplan = enrich?.eplan;
+      const yol = enrich?.ulasim?.yolKontrol;
       return `
         ${loadingNote}
+        ${
+          eplan
+            ? `<div class="karne-card">
+                <h4>1/100.000 ÇDP &amp; e-Plan Sınıfı (${esc(eplan.cdpKodu)})</h4>
+                <div class="karne-kv"><span>Arazi Kullanımı</span><b>${esc(eplan.cdpSinifi)}</b></div>
+                <div class="karne-kv"><span>Plan Ölçeği</span><b>${esc(eplan.planOlcegi)}</b></div>
+                <ul style="margin:6px 0 0 16px;padding:0;font-size:11.5px;color:var(--ink-2);">
+                  ${(eplan.kisitlar || []).map((k) => `<li>${esc(k)}</li>`).join("")}
+                </ul>
+              </div>`
+            : ""
+        }
+        <div class="karne-card">
+          <h4>Kadastral Yol Kontrolü &amp; Beyanı</h4>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px;">${esc(yol?.durum || "Yol durumu doğrulanabilir.")}</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-yol-var" class="btn btn-ghost btn-sm" style="flex:1;">✓ Yola Cepheli</button>
+            <button type="button" id="btn-yol-yok" class="btn btn-ghost btn-sm" style="flex:1;">⚠ Kör Parsel</button>
+          </div>
+        </div>
         <div class="karne-card">
           <h4>Çevre Düzeni Planı &amp; e-Plan Kayıtları</h4>
           ${
@@ -1152,7 +1378,59 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="karne-kv"><span>Yıllık GES Verimi</span><b>${esc(numOr(ges?.gesKwhKwp, "—"))} kWh/kWp·yıl</b></div>
           <div class="karne-kv"><span>Optimum Panel Eğimi</span><b>${Number.isFinite(Number(ges?.optimalEgim)) ? Number(ges.optimalEgim) : 34}° (${esc(ges?.optimalYon || "Güney")})</b></div>
           <div class="karne-kv"><span>Güneşlenme / Ort. Sıcaklık</span><b>${esc(numOr(ges?.iklimOzeti?.guneslenmeSaatYil, "—"))} sa/yıl · ${esc(numOr(ges?.iklimOzeti?.yillikOrtSicaklikC, "—"))} °C</b></div>
+          ${
+            enrich?.enerji
+              ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);">
+                  <div class="karne-kv"><span>Kurulu Güç / Panel</span><b>${enrich.enerji.kuruluKwp} kWp (${enrich.enerji.panelSayisi} adet 550W)</b></div>
+                  <div class="karne-kv"><span>Yıllık Üretim</span><b>${enrich.enerji.yillikMwh} MWh/yıl</b></div>
+                  <div class="karne-kv"><span>Yıllık Gelir (${esc(currentEnergyMod)})</span><b>${formatTRY(enrich.enerji.yillikGelirTl)}</b></div>
+                  ${enrich.enerji.geriDonusYil ? `<div class="karne-kv"><span>Tahmini Amortisman</span><b>${enrich.enerji.geriDonusYil} yıl</b></div>` : ""}
+                  <div class="solar-mini-chart">
+                    ${(enrich.enerji.aylikProfil || [])
+                      .map((m) => {
+                        const maxM = Math.max(...enrich.enerji.aylikProfil.map((x) => x.mwh), 0.1);
+                        const hPct = Math.max(10, Math.round((m.mwh / maxM) * 100));
+                        return `<div class="solar-bar-col" title="${m.ay}: ${m.mwh} MWh"><div class="solar-bar" style="height:${hPct}%;"></div><small>${m.ay}</small></div>`;
+                      })
+                      .join("")}
+                  </div>
+                  <div style="display:flex;gap:4px;margin-top:6px;">
+                    ${(enrich.enerji.modlar || [])
+                      .map(
+                        (md) => `<button type="button" data-emod="${esc(md.id)}" class="btn ${currentEnergyMod === md.id ? "btn-primary" : "btn-ghost"} btn-sm" style="flex:1;font-size:10.5px;padding:4px;">${esc(md.ad.split(" ")[0])}</button>`
+                      )
+                      .join("")}
+                  </div>
+                </div>`
+              : ""
+          }
         </div>
+
+        ${
+          enrich?.tarim
+            ? `<div class="karne-card">
+                <h4>5403 Tarım Analizi &amp; Ürün Uygunluk</h4>
+                <div class="karne-kv"><span>Bölünmezlik (Sulu/Kuru)</span><b>${(enrich.tarim.asgariSuluM2 / 1000).toFixed(0)} / ${(enrich.tarim.asgariKuruM2 / 1000).toFixed(0)} da</b></div>
+                <div style="font-size:11.5px;color:var(--ink-2);margin-bottom:6px;">${esc(enrich.tarim.bolunmeOzeti)}</div>
+                <div style="margin-bottom:8px;">
+                  ${(enrich.tarim.yapilar || [])
+                    .slice(0, 3)
+                    .map((y) => `<div class="karne-kv"><span>${esc(y.ad)}</span><b>${y.uygun ? `${y.hakM2} m²` : "Koşul dışı"}</b></div>`)
+                    .join("")}
+                </div>
+                <strong style="font-size:11.5px;color:var(--ink-2);">Ürün Uygunluk Skorları</strong>
+                ${(enrich.tarim.urunler || [])
+                  .slice(0, 6)
+                  .map(
+                    (u) => `<div class="crop-bar-row">
+                      <div class="crop-bar-head"><span>${esc(u.ad)}</span><b>%${u.skor} (${esc(u.sinif)})</b></div>
+                      <div class="crop-bar-track"><div class="crop-bar-fill" style="width:${u.skor}%;"></div></div>
+                    </div>`
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
       `;
     }
 
@@ -1218,27 +1496,183 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    // TAKS/KAKS sliders
+    // TAKS/KAKS + 3B Kat sliders
     const simTaks = document.getElementById("sim-taks");
     const simKaks = document.getElementById("sim-kaks");
+    const simKat = document.getElementById("sim-kat");
     const simOut = document.getElementById("sim-imar-out");
     if (simTaks && simKaks && simOut) {
       const alan = Number(enriched.alanM2 || 0);
       const updateImarSim = () => {
         const t = Number(simTaks.value);
         const k = Number(simKaks.value);
+        const kat = simKat ? Number(simKat.value) : Math.max(1, Math.round(k / Math.max(0.05, t)));
+        currentKatAdedi = kat;
         document.getElementById("sim-taks-val").textContent = t.toFixed(2);
         document.getElementById("sim-kaks-val").textContent = k.toFixed(2);
+        const katEl = document.getElementById("sim-kat-val");
+        if (katEl) katEl.textContent = `${kat} Kat`;
         const taban = Math.round(alan * t);
         const insaat = Math.round(alan * k);
-        const kat = Math.max(1, Math.round(k / Math.max(0.05, t)));
         const daire = Math.max(1, Math.floor(insaat / 115));
         simOut.textContent = `Taban: ${taban.toLocaleString("tr-TR")} m² · İnşaat: ${insaat.toLocaleString("tr-TR")} m² (${kat} Kat · ~${daire} Daire)`;
+        update3dBuildingLayer(enriched, kat, t);
       };
       simTaks.addEventListener("input", updateImarSim);
       simKaks.addEventListener("input", updateImarSim);
+      simKat?.addEventListener("input", updateImarSim);
       updateImarSim();
     }
+
+    document.getElementById("btn-toggle-fav")?.addEventListener("click", async () => {
+      if (savedFavMap.has(enriched.id)) {
+        await fetch(`/api/favori/${encodeURIComponent(enriched.id)}`, { method: "DELETE" });
+        setStatus("Parsel favorilerden çıkarıldı.", "info");
+      } else {
+        const grupId = document.getElementById("fav-group-select")?.value || "genel";
+        await fetch("/api/favori", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            parcelId: enriched.id,
+            il: enriched.il,
+            ilce: enriched.ilce,
+            mahalle: enriched.mahalle,
+            ada: enriched.ada,
+            parsel: enriched.parsel,
+            alanM2: enriched.alanM2,
+            lon: enriched.center?.[0],
+            lat: enriched.center?.[1],
+            grupId
+          })
+        });
+        setStatus("★ Parsel SQLite favorilere eklendi.", "ok");
+      }
+      await refreshSavedBadges();
+      paintKarneHtml(enriched, enrich);
+    });
+
+    document.getElementById("btn-toggle-watch")?.addEventListener("click", async () => {
+      const r = await fetch("/api/takip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parcelId: enriched.id,
+          il: enriched.il,
+          ilce: enriched.ilce,
+          mahalle: enriched.mahalle,
+          ada: enriched.ada,
+          parsel: enriched.parsel,
+          sonFiyat: Number(enriched.tasinmazDeger || 0)
+        })
+      }).then((x) => x.json());
+      setStatus(r.active ? "🔔 Parsel takip listesine eklendi." : "Parsel takipten çıkarıldı.", "ok");
+      await refreshSavedBadges();
+      paintKarneHtml(enriched, enrich);
+    });
+
+    document.getElementById("btn-toggle-3d-mass")?.addEventListener("click", () => {
+      show3dBuilding = !show3dBuilding;
+      update3dBuildingLayer(enriched, currentKatAdedi);
+      paintKarneHtml(enriched, enrich);
+    });
+
+    const toggleRoutesFn = () => {
+      showTravelRoutes = !showTravelRoutes;
+      updateTravelRoutesLayer(enrich?.ulasim);
+      paintKarneHtml(enriched, enrich);
+    };
+    document.getElementById("btn-toggle-routes")?.addEventListener("click", toggleRoutesFn);
+    document.getElementById("btn-show-routes-map")?.addEventListener("click", toggleRoutesFn);
+
+    document.getElementById("btn-dl-dxf")?.addEventListener("click", () => {
+      downloadTextFile(`${enriched.ada}-${enriched.parsel}.dxf`, parcelToDxf(enriched), "application/dxf");
+    });
+    document.getElementById("btn-dl-gpx")?.addEventListener("click", () => {
+      downloadTextFile(`${enriched.ada}-${enriched.parsel}.gpx`, parcelToGpx(enriched), "application/gpx+xml");
+    });
+    document.getElementById("btn-dl-csv")?.addEventListener("click", () => {
+      downloadTextFile(`${enriched.ada}-${enriched.parsel}-koordinat.csv`, parcelToCoordsCsv(enriched), "text/csv;charset=utf-8");
+    });
+    document.getElementById("btn-copy-utm")?.addEventListener("click", async () => {
+      const corners = extractCornerCoordinates(enriched.rawGeoJson?.geometry || enriched.polygon);
+      const txt = corners.map((c) => `K${c.no}: ${c.utm.label}`).join("\n");
+      await navigator.clipboard?.writeText(txt)?.catch(() => {});
+      setStatus("✓ UTM köşe koordinatları panoya kopyalandı.", "ok");
+    });
+
+    document.getElementById("btn-new-fav-group")?.addEventListener("click", async () => {
+      const ad = window.prompt("Yeni favori klasör adı:");
+      if (!ad?.trim()) return;
+      await fetch("/api/favori/grup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ad: ad.trim() })
+      });
+      await refreshSavedBadges();
+      paintKarneHtml(enriched, enrich);
+    });
+
+    document.getElementById("btn-save-parcel-note")?.addEventListener("click", async () => {
+      const notMetin = document.getElementById("parcel-note-input")?.value || "";
+      const grupId = document.getElementById("fav-group-select")?.value || "genel";
+      await fetch("/api/not", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parcelId: enriched.id,
+          notMetin,
+          grupId,
+          il: enriched.il,
+          ilce: enriched.ilce,
+          mahalle: enriched.mahalle,
+          ada: enriched.ada,
+          parsel: enriched.parsel,
+          alanM2: enriched.alanM2,
+          lon: enriched.center?.[0],
+          lat: enriched.center?.[1]
+        })
+      });
+      await refreshSavedBadges();
+      setStatus("✓ Parsel notu ve klasörü SQLite'a kaydedildi.", "ok");
+    });
+
+    panelBody.querySelectorAll("[data-emod]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        currentEnergyMod = btn.dataset.emod;
+        const eRes = await fetch("/api/enerji", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            alanM2: Number(enriched.alanM2 || 5000),
+            gesKwhKwp: Number(enriched.gesKwhKwp || 1480),
+            egimPct: Number(enriched.egimPct || 6),
+            baki: enriched.baki || "Güney",
+            nitelik: enriched.nitelik || "Tarla",
+            mod: currentEnergyMod
+          })
+        }).then((r) => (r.ok ? r.json() : null));
+        if (eRes && enrich) enrich.enerji = eRes;
+        paintKarneHtml(enriched, enrich);
+      });
+    });
+
+    const saveRoadFn = async (yolVar) => {
+      await fetch("/api/yol-havuz/beyan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parcelId: enriched.id, yolVar })
+      });
+      if (enrich?.ulasim?.yolKontrol) {
+        enrich.ulasim.yolKontrol.durum = yolVar
+          ? "Kullanıcı Beyanı: Kadastral Yola Cepheli"
+          : "Kullanıcı Beyanı: Kadastral Yolu Yok (Kör Parsel)";
+      }
+      setStatus("✓ Kadastral yol beyanı kaydedildi.", "ok");
+      paintKarneHtml(enriched, enrich);
+    };
+    document.getElementById("btn-yol-var")?.addEventListener("click", () => saveRoadFn(true));
+    document.getElementById("btn-yol-yok")?.addEventListener("click", () => saveRoadFn(false));
 
     document.getElementById("btn-multi-agent-report")?.addEventListener("click", () => {
       openMultiAgentModal(enriched);
@@ -1364,6 +1798,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     showSearchForms(false);
+    if (favoritesDrawer) favoritesDrawer.style.display = "none";
+    if (watchlistDrawer) watchlistDrawer.style.display = "none";
     panelBody.style.display = "block";
     btnBackSearch.style.display = "inline-flex";
     panelTitle.textContent = `${enriched.il} / ${enriched.ilce} · ${enriched.ada}/${enriched.parsel}`;
@@ -1920,6 +2356,31 @@ document.addEventListener("DOMContentLoaded", () => {
     map.addLayer({ id: "live-parcel-fill", type: "fill", source: "live-parcel", paint: { "fill-color": "#F08A3C", "fill-opacity": 0.44 } });
     map.addLayer({ id: "live-parcel-line", type: "line", source: "live-parcel", paint: { "line-color": "#FFEDA0", "line-width": 4 } });
 
+    map.addSource("building-3d-source", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: "building-3d-extrusion",
+      type: "fill-extrusion",
+      source: "building-3d-source",
+      paint: {
+        "fill-extrusion-color": "#3b82f6",
+        "fill-extrusion-height": ["get", "height"],
+        "fill-extrusion-base": ["get", "base_height"],
+        "fill-extrusion-opacity": 0.72
+      }
+    });
+
+    map.addSource("travel-routes-source", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: "travel-routes-line",
+      type: "line",
+      source: "travel-routes-source",
+      paint: {
+        "line-color": ["coalesce", ["get", "renk"], "#0ea5e9"],
+        "line-width": 2.5,
+        "line-dasharray": [3, 2]
+      }
+    });
+
     map.addSource("kml-upload-src", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "kml-upload-fill", type: "fill", source: "kml-upload-src", paint: { "fill-color": "#10b981", "fill-opacity": 0.32 } });
     map.addLayer({ id: "kml-upload-line", type: "line", source: "kml-upload-src", paint: { "line-color": "#047857", "line-width": 3 } });
@@ -2183,6 +2644,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---- Panel & Layer Controls ----
   btnBackSearch.addEventListener("click", () => {
     panelBody.style.display = "none";
+    if (favoritesDrawer) favoritesDrawer.style.display = "none";
+    if (watchlistDrawer) watchlistDrawer.style.display = "none";
     showSearchForms(true);
     btnBackSearch.style.display = "none";
     panelTitle.textContent = "Parseli bulun";
@@ -2320,7 +2783,11 @@ document.addEventListener("DOMContentLoaded", () => {
   chkOsbBosOnly?.addEventListener("change", runOsbSearch);
 
   pillHistory.addEventListener("click", () => {
+    if (favoritesDrawer) favoritesDrawer.style.display = "none";
+    if (watchlistDrawer) watchlistDrawer.style.display = "none";
     showSearchForms(false);
+    if (favoritesDrawer) favoritesDrawer.style.display = "none";
+    if (watchlistDrawer) watchlistDrawer.style.display = "none";
     panelBody.style.display = "block";
     btnBackSearch.style.display = "inline-flex";
     panelTitle.textContent = "Sorgulanan Parseller";
@@ -2339,6 +2806,98 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   });
+
+  pillFavorites?.addEventListener("click", async () => {
+    await refreshSavedBadges();
+    if (watchlistDrawer) watchlistDrawer.style.display = "none";
+    showSearchForms(false);
+    panelBody.style.display = "none";
+    btnBackSearch.style.display = "inline-flex";
+    panelTitle.textContent = `Favorilerim (${savedFavMap.size})`;
+    if (!favoritesDrawer) return;
+    favoritesDrawer.style.display = "grid";
+    const items = [...savedFavMap.values()];
+    favoritesDrawer.innerHTML = items.length
+      ? items
+          .map(
+            (it) => `<div class="saved-list-item">
+              <div class="saved-list-item-head">
+                <strong>${esc(it.baslik)}</strong>
+                <button type="button" class="btn btn-ghost btn-sm" data-del-fav="${esc(it.parcel_id)}">Sil</button>
+              </div>
+              <small style="color:var(--ink-3);">${Number(it.alan_m2 || 0).toLocaleString("tr-TR")} m² · Klasör: ${esc(it.grup_id || "genel")}</small>
+              ${it.not_metin ? `<div style="font-size:11.5px;color:var(--ink-2);">${esc(it.not_metin)}</div>` : ""}
+              <button type="button" class="btn btn-primary btn-sm" data-go-fav="${esc(it.parcel_id)}">Parsele Git →</button>
+            </div>`
+          )
+          .join("")
+      : `<div style="color:var(--ink-3);font-size:12px;">Henüz favori parseliniz yok.</div>`;
+
+    favoritesDrawer.querySelectorAll("[data-del-fav]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        await fetch(`/api/favori/${encodeURIComponent(b.dataset.delFav)}`, { method: "DELETE" });
+        await refreshSavedBadges();
+        pillFavorites.click();
+      });
+    });
+    favoritesDrawer.querySelectorAll("[data-go-fav]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const it = savedFavMap.get(b.dataset.goFav);
+        favoritesDrawer.style.display = "none";
+        if (it?.lat && it?.lon) {
+          await queryLiveTkgmByCoord(it.lat, it.lon);
+        } else {
+          const found = queriedMap.get(b.dataset.goFav);
+          if (found) renderParcelKarne(found);
+        }
+      });
+    });
+  });
+
+  pillWatchlist?.addEventListener("click", async () => {
+    await refreshSavedBadges();
+    if (favoritesDrawer) favoritesDrawer.style.display = "none";
+    showSearchForms(false);
+    panelBody.style.display = "none";
+    btnBackSearch.style.display = "inline-flex";
+    panelTitle.textContent = `Takip Listem (${savedWatchMap.size})`;
+    if (!watchlistDrawer) return;
+    watchlistDrawer.style.display = "grid";
+    const items = [...savedWatchMap.values()];
+    watchlistDrawer.innerHTML = items.length
+      ? `<button type="button" id="btn-watch-mark-read" class="btn btn-ghost btn-sm">Tümünü Okundu İşaretle</button>` +
+        items
+          .map(
+            (it) => `<div class="saved-list-item">
+              <div class="saved-list-item-head">
+                <strong>${esc(it.baslik)}</strong>
+                <button type="button" class="btn btn-ghost btn-sm" data-unwatch="${esc(it.parcel_id)}">Çıkar</button>
+              </div>
+              <small style="color:var(--ink-3);">${esc(it.il)} / ${esc(it.ilce)} · Güncelleme: ${esc((it.guncelleme || "").slice(0, 10))}</small>
+            </div>`
+          )
+          .join("")
+      : `<div style="color:var(--ink-3);font-size:12px;">Takip listeniz boş.</div>`;
+
+    document.getElementById("btn-watch-mark-read")?.addEventListener("click", async () => {
+      await fetch("/api/takip/okundu", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      await refreshSavedBadges();
+      pillWatchlist.click();
+    });
+    watchlistDrawer.querySelectorAll("[data-unwatch]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        await fetch("/api/takip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parcelId: b.dataset.unwatch })
+        });
+        await refreshSavedBadges();
+        pillWatchlist.click();
+      });
+    });
+  });
+
+  refreshSavedBadges();
 
   btnGps?.addEventListener("click", () => {
     if (!navigator.geolocation) {

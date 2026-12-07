@@ -9,8 +9,27 @@ import {
   importPortfoyRecords,
   parseCsvToObjects,
   getParcelById,
-  listAllParcels
+  listAllParcels,
+  listFavoriGruplar,
+  createFavoriGrup,
+  listFavoriler,
+  upsertFavori,
+  deleteFavori,
+  updateParselNot,
+  listTakipler,
+  toggleTakip,
+  markTakipOkundu,
+  saveYolBeyan,
+  getYolBeyan
 } from "./modules/db.mjs";
+import {
+  getTarimNormlar,
+  hesaplaTarimAnalizi,
+  hesaplaEnerjiFizibilite,
+  analizEplanCdp,
+  hesaplaUlasimVeYol,
+  hesaplaParselFiyatKarti
+} from "./modules/tarim-enerji-ulasim.mjs";
 import { enrichParcelCBS, computeTerrainAnalytics } from "./modules/kadastro-cbs.mjs";
 import { hesaplaImarVeMevzuat } from "./modules/imar-mimari.mjs";
 import { analizIqrEmsal, getEvdsMakroGostergeler, listIhaleler } from "./modules/piyasa-ihale.mjs";
@@ -1049,6 +1068,201 @@ const server = http.createServer(async (req, res) => {
         provider: String(body.provider || "auto")
       });
       return sendJson(res, 200, result);
+    }
+
+    // 21. Health & Config
+    if (req.method === "GET" && urlPath === "/api/health") {
+      return sendJson(res, 200, { ok: true, service: "saray-emlak-parsel", ts: new Date().toISOString() });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/config") {
+      return sendJson(res, 200, {
+        ok: true,
+        marka: "Saray Emlak Gayrimenkul",
+        yetkiBelgeNo: "0500073",
+        vergiDairesi: "Amasya Vergi Dairesi",
+        ofisTel: "(358) 212 25 05",
+        features: {
+          tarim: true,
+          enerji: true,
+          eplan: true,
+          ulasim: true,
+          favori: true,
+          takip: true,
+          build3d: true,
+          webmDrone: true
+        }
+      });
+    }
+
+    // 22. Tarım (5403) & Ürün Uygunluk
+    if (req.method === "GET" && urlPath === "/api/tarim/normlar") {
+      const il = reqUrl.searchParams.get("il") || "Amasya";
+      const ilce = reqUrl.searchParams.get("ilce") || "";
+      return sendJson(res, 200, getTarimNormlar(il, ilce));
+    }
+
+    if (req.method === "POST" && urlPath === "/api/tarim/analiz") {
+      const body = parseJsonBody(await readBody(req));
+      return sendJson(res, 200, hesaplaTarimAnalizi(body));
+    }
+
+    // 23. GES & Enerji Fizibilite
+    if (req.method === "GET" && urlPath === "/api/enerji") {
+      const qp = reqUrl.searchParams;
+      return sendJson(
+        res,
+        200,
+        hesaplaEnerjiFizibilite({
+          alanM2: Number(qp.get("alanM2") || 5000),
+          gesKwhKwp: Number(qp.get("gesKwhKwp") || 1480),
+          egimPct: Number(qp.get("egimPct") || 6),
+          baki: qp.get("baki") || "Güney",
+          nitelik: qp.get("nitelik") || "Tarla",
+          mod: qp.get("mod") || "lisanssiz_satis"
+        })
+      );
+    }
+
+    if (req.method === "POST" && urlPath === "/api/enerji") {
+      const body = parseJsonBody(await readBody(req));
+      return sendJson(res, 200, hesaplaEnerjiFizibilite(body));
+    }
+
+    // 24. 1/100.000 ÇDP & e-Plan Analizi
+    if (req.method === "GET" && urlPath === "/api/eplan/parsel") {
+      const qp = reqUrl.searchParams;
+      return sendJson(
+        res,
+        200,
+        analizEplanCdp({
+          il: qp.get("il") || "Amasya",
+          ilce: qp.get("ilce") || "Merkez",
+          mahalle: qp.get("mahalle") || "",
+          imarDurumu: qp.get("imarDurumu") || "",
+          nitelik: qp.get("nitelik") || "Arsa",
+          alanM2: Number(qp.get("alanM2") || 1000),
+          lng: Number(qp.get("lng") || 35.8331),
+          lat: Number(qp.get("lat") || 40.6539)
+        })
+      );
+    }
+
+    // 25. Ulaşım Erişilebilirlik & Kadastral Yol Beyanı
+    if (req.method === "GET" && urlPath === "/api/ulasim") {
+      const qp = reqUrl.searchParams;
+      const parcelId = qp.get("parcelId") || "";
+      const yolBeyani = parcelId ? getYolBeyan(parcelId) : null;
+      return sendJson(
+        res,
+        200,
+        hesaplaUlasimVeYol({
+          lng: Number(qp.get("lng") || 35.8331),
+          lat: Number(qp.get("lat") || 40.6539),
+          il: qp.get("il") || "Amasya",
+          ilce: qp.get("ilce") || "Merkez",
+          parcelId,
+          yolBeyani
+        })
+      );
+    }
+
+    if (req.method === "GET" && urlPath === "/api/yol-havuz/parsel") {
+      const parcelId = reqUrl.searchParams.get("parcelId") || "";
+      const beyan = parcelId ? getYolBeyan(parcelId) : null;
+      return sendJson(res, 200, { ok: true, parcelId, beyan });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/yol-havuz/beyan") {
+      const body = parseJsonBody(await readBody(req));
+      if (!body.parcelId) return sendJson(res, 400, { error: "parcelId zorunludur" });
+      const saved = saveYolBeyan(body);
+      return sendJson(res, 200, { ok: true, beyan: saved });
+    }
+
+    // 26. İzahatlı Parsel Fiyat Kartı
+    if (req.method === "GET" && urlPath === "/api/fiyat/parsel-kart") {
+      const qp = reqUrl.searchParams;
+      return sendJson(
+        res,
+        200,
+        hesaplaParselFiyatKarti({
+          il: qp.get("il") || "Amasya",
+          ilce: qp.get("ilce") || "Merkez",
+          mahalle: qp.get("mahalle") || "",
+          alanM2: Number(qp.get("alanM2") || 1000),
+          imarDurumu: qp.get("imarDurumu") || "Konut İmarlı",
+          nitelik: qp.get("nitelik") || "Arsa",
+          egimPct: Number(qp.get("egimPct") || 5),
+          taks: Number(qp.get("taks") || 0.3),
+          kaks: Number(qp.get("kaks") || 1.2),
+          yolVar: qp.get("yolVar") !== "0",
+          depremRiski: qp.get("depremRiski") || "Orta",
+          piyasaM2: Number(qp.get("piyasaM2") || 0)
+        })
+      );
+    }
+
+    if (req.method === "POST" && urlPath === "/api/fiyat/parsel-kart") {
+      const body = parseJsonBody(await readBody(req));
+      return sendJson(res, 200, hesaplaParselFiyatKarti(body));
+    }
+
+    // 27. Favoriler, Klasörler, Parsel Notları & Takip Listesi (SQLite)
+    if (req.method === "GET" && urlPath === "/api/favori/grup") {
+      return sendJson(res, 200, { ok: true, gruplar: listFavoriGruplar() });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/favori/grup") {
+      const body = parseJsonBody(await readBody(req));
+      const grup = createFavoriGrup(body.ad);
+      if (!grup) return sendJson(res, 400, { error: "Grup adı zorunludur" });
+      return sendJson(res, 200, { ok: true, grup, gruplar: listFavoriGruplar() });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/favori") {
+      const grupId = reqUrl.searchParams.get("grupId") || "";
+      return sendJson(res, 200, { ok: true, items: listFavoriler(grupId), gruplar: listFavoriGruplar() });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/favori") {
+      const body = parseJsonBody(await readBody(req));
+      const item = upsertFavori(body);
+      if (!item) return sendJson(res, 400, { error: "parcelId zorunludur" });
+      return sendJson(res, 200, { ok: true, item, items: listFavoriler() });
+    }
+
+    if (req.method === "DELETE" && urlPath.startsWith("/api/favori/")) {
+      const key = decodeURIComponent(urlPath.replace("/api/favori/", ""));
+      const resDel = deleteFavori(key);
+      return sendJson(res, 200, { ok: true, ...resDel, items: listFavoriler() });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/not") {
+      const body = parseJsonBody(await readBody(req));
+      if (!body.parcelId) return sendJson(res, 400, { error: "parcelId zorunludur" });
+      const item = updateParselNot(body.parcelId, body.notMetin ?? body.not ?? "", body);
+      return sendJson(res, 200, { ok: true, item });
+    }
+
+    if (req.method === "GET" && urlPath === "/api/takip") {
+      const items = listTakipler();
+      const okunmamis = items.reduce((s, x) => s + (x.okundu === 0 ? Math.max(1, x.bildirim_sayisi || 1) : 0), 0);
+      return sendJson(res, 200, { ok: true, items, okunmamis });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/takip/okundu") {
+      const body = parseJsonBody(await readBody(req));
+      const items = markTakipOkundu(body.parcelId || body.id || "");
+      return sendJson(res, 200, { ok: true, items, okunmamis: 0 });
+    }
+
+    if (req.method === "POST" && urlPath === "/api/takip") {
+      const body = parseJsonBody(await readBody(req));
+      const resTakip = toggleTakip(body);
+      if (!resTakip) return sendJson(res, 400, { error: "parcelId zorunludur" });
+      const items = listTakipler();
+      return sendJson(res, 200, { ok: true, ...resTakip, items });
     }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;

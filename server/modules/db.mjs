@@ -345,7 +345,59 @@ function seedIfEmpty(db) {
         min_m2 REAL,
         notlar TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS favori_gruplar (
+        id TEXT PRIMARY KEY,
+        ad TEXT NOT NULL,
+        olusturma TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS favoriler (
+        id TEXT PRIMARY KEY,
+        parcel_id TEXT NOT NULL UNIQUE,
+        baslik TEXT,
+        il TEXT,
+        ilce TEXT,
+        mahalle TEXT,
+        ada TEXT,
+        parsel TEXT,
+        alan_m2 REAL,
+        lon REAL,
+        lat REAL,
+        grup_id TEXT DEFAULT 'genel',
+        not_metin TEXT DEFAULT '',
+        guncelleme TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS takipler (
+        id TEXT PRIMARY KEY,
+        parcel_id TEXT NOT NULL UNIQUE,
+        baslik TEXT,
+        tur TEXT DEFAULT 'parsel',
+        il TEXT,
+        ilce TEXT,
+        mahalle TEXT,
+        son_fiyat REAL DEFAULT 0,
+        bildirim_sayisi INTEGER DEFAULT 0,
+        okundu INTEGER DEFAULT 1,
+        aktif INTEGER DEFAULT 1,
+        guncelleme TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS yol_beyanlari (
+        id TEXT PRIMARY KEY,
+        parcel_id TEXT NOT NULL UNIQUE,
+        yol_var INTEGER DEFAULT 1,
+        aciklama TEXT DEFAULT '',
+        tarih TEXT
+      );
     `);
+
+    db.prepare("INSERT OR IGNORE INTO favori_gruplar (id, ad, olusturma) VALUES (?, ?, ?)").run(
+      "genel",
+      "Genel Favoriler",
+      new Date().toISOString()
+    );
 
     // Seed parcels
     const insertParcel = db.prepare(`
@@ -613,4 +665,168 @@ export function listAllParcels({ il = "", ilce = "", q = "" } = {}) {
     }
     return true;
   });
+}
+
+// === ParselX Parity: Favoriler, Klasörler, Notlar, Takip Listesi & Yol Beyanları ===
+
+export function listFavoriGruplar() {
+  const db = getDb();
+  return db.prepare("SELECT * FROM favori_gruplar ORDER BY CASE WHEN id='genel' THEN 0 ELSE 1 END, olusturma ASC").all();
+}
+
+export function createFavoriGrup(ad) {
+  const db = getDb();
+  const clean = String(ad || "").trim().slice(0, 60);
+  if (!clean) return null;
+  const id = `grp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const olusturma = new Date().toISOString();
+  db.prepare("INSERT INTO favori_gruplar (id, ad, olusturma) VALUES (?, ?, ?)").run(id, clean, olusturma);
+  return { id, ad: clean, olusturma };
+}
+
+export function listFavoriler(grupId = "") {
+  const db = getDb();
+  if (grupId) {
+    return db.prepare("SELECT * FROM favoriler WHERE grup_id = ? ORDER BY guncelleme DESC").all(String(grupId));
+  }
+  return db.prepare("SELECT * FROM favoriler ORDER BY guncelleme DESC").all();
+}
+
+export function upsertFavori(item = {}) {
+  const db = getDb();
+  const parcelId = String(item.parcelId || item.parcel_id || item.id || "").trim();
+  if (!parcelId) return null;
+  const existing = db.prepare("SELECT * FROM favoriler WHERE parcel_id = ?").get(parcelId);
+  const id = existing?.id || `fav-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const now = new Date().toISOString();
+  const baslik = String(item.baslik || existing?.baslik || `${item.il || ""} ${item.ilce || ""} ${item.ada || "-"}/${item.parsel || "-"}`).trim();
+  const grupId = String(item.grupId || item.grup_id || existing?.grup_id || "genel");
+  const notMetin = item.notMetin !== undefined ? String(item.notMetin) : item.not_metin !== undefined ? String(item.not_metin) : existing?.not_metin || "";
+
+  db.prepare(`
+    INSERT INTO favoriler (id, parcel_id, baslik, il, ilce, mahalle, ada, parsel, alan_m2, lon, lat, grup_id, not_metin, guncelleme)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(parcel_id) DO UPDATE SET
+      baslik = excluded.baslik,
+      il = excluded.il,
+      ilce = excluded.ilce,
+      mahalle = excluded.mahalle,
+      ada = excluded.ada,
+      parsel = excluded.parsel,
+      alan_m2 = excluded.alan_m2,
+      lon = excluded.lon,
+      lat = excluded.lat,
+      grup_id = excluded.grup_id,
+      not_metin = excluded.not_metin,
+      guncelleme = excluded.guncelleme
+  `).run(
+    id,
+    parcelId,
+    baslik,
+    String(item.il || existing?.il || ""),
+    String(item.ilce || existing?.ilce || ""),
+    String(item.mahalle || existing?.mahalle || ""),
+    String(item.ada || existing?.ada || ""),
+    String(item.parsel || existing?.parsel || ""),
+    Number(item.alanM2 ?? item.alan_m2 ?? existing?.alan_m2 ?? 0),
+    Number(item.lon ?? existing?.lon ?? 0),
+    Number(item.lat ?? existing?.lat ?? 0),
+    grupId,
+    notMetin.slice(0, 1000),
+    now
+  );
+  return db.prepare("SELECT * FROM favoriler WHERE parcel_id = ?").get(parcelId);
+}
+
+export function deleteFavori(idOrParcelId) {
+  const db = getDb();
+  const key = String(idOrParcelId || "").trim();
+  if (!key) return { deleted: 0 };
+  const info = db.prepare("DELETE FROM favoriler WHERE id = ? OR parcel_id = ?").run(key, key);
+  return { deleted: info.changes || 0 };
+}
+
+export function updateParselNot(parcelId, notMetin = "", meta = {}) {
+  const existing = listFavoriler().find((f) => f.parcel_id === String(parcelId));
+  if (existing) {
+    return upsertFavori({ ...existing, parcelId, notMetin });
+  }
+  return upsertFavori({ ...meta, parcelId, notMetin });
+}
+
+export function listTakipler() {
+  const db = getDb();
+  return db.prepare("SELECT * FROM takipler WHERE aktif = 1 ORDER BY guncelleme DESC").all();
+}
+
+export function toggleTakip(item = {}) {
+  const db = getDb();
+  const parcelId = String(item.parcelId || item.parcel_id || item.id || "").trim();
+  if (!parcelId) return null;
+  const existing = db.prepare("SELECT * FROM takipler WHERE parcel_id = ?").get(parcelId);
+  const now = new Date().toISOString();
+  if (existing && existing.aktif === 1 && item.forceAdd !== true) {
+    db.prepare("DELETE FROM takipler WHERE parcel_id = ?").run(parcelId);
+    return { active: false, parcelId };
+  }
+  const id = existing?.id || `trk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const baslik = String(item.baslik || `${item.il || ""} ${item.ilce || ""} ${item.ada || "-"}/${item.parsel || "-"}`).trim();
+  db.prepare(`
+    INSERT INTO takipler (id, parcel_id, baslik, tur, il, ilce, mahalle, son_fiyat, bildirim_sayisi, okundu, aktif, guncelleme)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    ON CONFLICT(parcel_id) DO UPDATE SET
+      baslik = excluded.baslik,
+      tur = excluded.tur,
+      son_fiyat = excluded.son_fiyat,
+      aktif = 1,
+      guncelleme = excluded.guncelleme
+  `).run(
+    id,
+    parcelId,
+    baslik,
+    String(item.tur || "parsel"),
+    String(item.il || ""),
+    String(item.ilce || ""),
+    String(item.mahalle || ""),
+    Number(item.sonFiyat || item.son_fiyat || 0),
+    Number(existing?.bildirim_sayisi ?? 1),
+    0,
+    now
+  );
+  const row = db.prepare("SELECT * FROM takipler WHERE parcel_id = ?").get(parcelId);
+  return { active: true, item: row };
+}
+
+export function markTakipOkundu(parcelId = "") {
+  const db = getDb();
+  if (parcelId) {
+    db.prepare("UPDATE takipler SET okundu = 1, bildirim_sayisi = 0 WHERE parcel_id = ? OR id = ?").run(String(parcelId), String(parcelId));
+  } else {
+    db.prepare("UPDATE takipler SET okundu = 1, bildirim_sayisi = 0").run();
+  }
+  return listTakipler();
+}
+
+export function saveYolBeyan({ parcelId, yolVar = true, aciklama = "" } = {}) {
+  const db = getDb();
+  const key = String(parcelId || "").trim();
+  if (!key) return null;
+  const id = `yol-${Date.now().toString(36)}`;
+  const tarih = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO yol_beyanlari (id, parcel_id, yol_var, aciklama, tarih)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(parcel_id) DO UPDATE SET
+      yol_var = excluded.yol_var,
+      aciklama = excluded.aciklama,
+      tarih = excluded.tarih
+  `).run(id, key, yolVar ? 1 : 0, String(aciklama || "").slice(0, 400), tarih);
+  return db.prepare("SELECT * FROM yol_beyanlari WHERE parcel_id = ?").get(key);
+}
+
+export function getYolBeyan(parcelId) {
+  const db = getDb();
+  const key = String(parcelId || "").trim();
+  if (!key) return null;
+  return db.prepare("SELECT * FROM yol_beyanlari WHERE parcel_id = ?").get(key) || null;
 }
