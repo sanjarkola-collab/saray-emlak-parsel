@@ -54,6 +54,7 @@
       <button type="button" class="tab-btn active" data-tab="tab-copy">1. İlan Açıklaması</button>
       <button type="button" class="tab-btn" data-tab="tab-visual">2. İlan Görseli Oluşturucu (PNG)</button>
       <button type="button" class="tab-btn" data-tab="tab-check">3. İlan Fiyat Kontrolü</button>
+      <button type="button" class="tab-btn" data-tab="tab-embed">4. Web Embed (&lt;iframe&gt;)</button>
     </div>
 
     <!-- TAB 1: İlan Açıklaması -->
@@ -151,6 +152,23 @@
         </div>
 
         <div class="card-dark" id="chk-result" style="display:grid;gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Web Embed -->
+    <section id="tab-embed" class="tab-panel" style="display:none;">
+      <div class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Sitenize Gömülebilir 3B Parsel Haritası (&lt;iframe&gt;)</h2>
+        <p style="margin:0;color:var(--ink-2);font-size:13.5px;">Aşağıdaki HTML kodunu kendi kurumsal web sitenize veya blogunuza yapıştırarak seçili parseli interaktif 3B haritada gösterebilirsiniz.</p>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel Seç</label>
+          <select id="emb-parcel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;"></select>
+        </div>
+        <textarea id="emb-code" rows="4" readonly style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line-2);font-family:monospace;font-size:12px;"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btn-copy-embed" class="btn btn-primary btn-sm">Embed Kodunu Kopyala</button>
+          <small id="emb-status" style="color:var(--ok);font-weight:600;"></small>
+        </div>
       </div>
     </section>
   </main>
@@ -380,6 +398,28 @@
     generateCopy();
     drawVisual();
     runCheck();
+
+    const embSel = document.getElementById("emb-parcel");
+    const embCode = document.getElementById("emb-code");
+    if (embSel && embCode) {
+      PARCELS.forEach((p) => {
+        const o = document.createElement("option");
+        o.value = p.id;
+        o.textContent = `${p.il} / ${p.ilce} · ${p.mahalle} (${p.ada}/${p.parsel})`;
+        embSel.appendChild(o);
+      });
+      const updateEmbed = () => {
+        const p = PARCELS.find((x) => x.id === embSel.value) || PARCELS[0];
+        const src = `${window.location.origin}/harita.html?id=${encodeURIComponent(p.id)}`;
+        embCode.value = `<iframe src="${src}" width="100%" height="520" style="border:0;border-radius:14px;" loading="lazy" title="${p.il} ${p.ada}/${p.parsel} - Saray Emlak"></iframe>`;
+      };
+      embSel.addEventListener("change", updateEmbed);
+      document.getElementById("btn-copy-embed")?.addEventListener("click", async () => {
+        await navigator.clipboard?.writeText(embCode.value)?.catch(() => {});
+        document.getElementById("emb-status").textContent = "Embed kodu panoya kopyalandı ✓";
+      });
+      updateEmbed();
+    }
   </script>
 </body>
 </html>

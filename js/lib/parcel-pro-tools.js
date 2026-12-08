@@ -243,3 +243,76 @@ export function build3dExtrusionFeature(
     }
   };
 }
+
+export function computeSunPosition(lat = 40.6539, _lon = 35.8331, hourFloat = 14.0, season = "yaz") {
+  const declMap = { yaz: 23.44, bahar: 0.0, kis: -23.44 };
+  const decl = (declMap[season] ?? 23.44) * DEG2RAD;
+  const latRad = Number(lat || 40.6539) * DEG2RAD;
+  const hourAngle = ((Number(hourFloat) || 12) - 12) * 15 * DEG2RAD;
+
+  const sinAlt = Math.sin(latRad) * Math.sin(decl) + Math.cos(latRad) * Math.cos(decl) * Math.cos(hourAngle);
+  const altRad = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  const altDeg = Number((altRad / DEG2RAD).toFixed(1));
+
+  const cosAz = (Math.sin(decl) - Math.sin(latRad) * sinAlt) / Math.max(1e-6, Math.cos(latRad) * Math.cos(altRad));
+  let azDeg = Math.acos(Math.max(-1, Math.min(1, cosAz))) / DEG2RAD;
+  if (hourAngle > 0) azDeg = 360 - azDeg;
+
+  return {
+    altDeg,
+    azDeg: Number(azDeg.toFixed(1)),
+    isDaylight: altDeg > 2
+  };
+}
+
+export function computeShadowPolygon(envelopeCoords = [], buildingHeightM = 12.4, sunAltDeg = 45, sunAzDeg = 180) {
+  const ring = Array.isArray(envelopeCoords) ? envelopeCoords : [];
+  if (ring.length < 4 || sunAltDeg <= 2) {
+    return {
+      shadowLengthM: 0,
+      geojson: { type: "FeatureCollection", features: [] }
+    };
+  }
+  const h = Math.max(3, Number(buildingHeightM) || 12.4);
+  const shadowLenM = Math.min(85, h / Math.tan(sunAltDeg * DEG2RAD));
+  const shadowBearingRad = ((Number(sunAzDeg) + 180) % 360) * DEG2RAD;
+
+  const avgLat = ring.reduce((s, p) => s + Number(p[1]), 0) / ring.length;
+  const mPerDegLat = 111132;
+  const mPerDegLon = 111320 * Math.cos(avgLat * DEG2RAD);
+
+  const dLon = (shadowLenM * Math.sin(shadowBearingRad)) / mPerDegLon;
+  const dLat = (shadowLenM * Math.cos(shadowBearingRad)) / mPerDegLat;
+
+  const shifted = ring.map(([lon, lat]) => [Number((lon + dLon).toFixed(6)), Number((lat + dLat).toFixed(6))]);
+
+  // Convex hull of original + shifted footprint for clean shadow polygon
+  const pts = [...ring, ...shifted].sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  const hull = [...lower, ...upper];
+  if (hull.length >= 3) hull.push(hull[0]);
+
+  return {
+    shadowLengthM: Number(shadowLenM.toFixed(1)),
+    geojson: {
+      type: "FeatureCollection",
+      features:
+        hull.length >= 4
+          ? [{ type: "Feature", properties: { shadowLengthM: Number(shadowLenM.toFixed(1)) }, geometry: { type: "Polygon", coordinates: [hull] } }]
+          : []
+    }
+  };
+}

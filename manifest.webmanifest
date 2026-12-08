@@ -1,0 +1,18 @@
+{
+  "name": "Saray Emlak Gayrimenkul · Parsel & GIS Platformu",
+  "short_name": "Saray Parsel",
+  "description": "3B Parsel Sorgu, İmar Durumu, Fiyat Analizi, Güneş/Gölge Simülatörü ve Sanal Drone Stüdyosu",
+  "start_url": "/harita.html",
+  "display": "standalone",
+  "background_color": "#0F1D33",
+  "theme_color": "#14305A",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

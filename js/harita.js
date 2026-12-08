@@ -20,7 +20,9 @@ import {
   parcelToDxf,
   parcelToGpx,
   parcelToCoordsCsv,
-  build3dExtrusionFeature
+  build3dExtrusionFeature,
+  computeSunPosition,
+  computeShadowPolygon
 } from "./lib/parcel-pro-tools.js";
 
 const TIKLA_SORGU_KEY = "saray_tikla_sorgu";
@@ -296,6 +298,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let showTravelRoutes = false;
   let currentEnergyMod = "lisanssiz_satis";
   let currentKatAdedi = 4;
+  let sunSeason = "yaz";
+  let sunHour = 14;
   let favGroups = [{ id: "genel", ad: "Genel Favoriler" }];
   const savedFavMap = new Map();
   const savedWatchMap = new Map();
@@ -338,6 +342,21 @@ document.addEventListener("DOMContentLoaded", () => {
       toplamInsaatM2
     });
     src.setData(built.geojson);
+
+    const shadowSrc = map.getSource("building-shadow-source");
+    if (shadowSrc) {
+      const lat = Number(parcel.center?.[1] ?? 40.6539);
+      const lon = Number(parcel.center?.[0] ?? 35.8331);
+      const sun = computeSunPosition(lat, lon, sunHour, sunSeason);
+      const sh = computeShadowPolygon(edgeStats.envelopeCoords || [], built.yukseklikM, sun.altDeg, sun.azDeg);
+      shadowSrc.setData(sh.geojson);
+      const sunOut = document.getElementById("sun-shadow-out");
+      if (sunOut) {
+        sunOut.textContent = sun.isDaylight
+          ? `Güneş Açısı: ${sun.altDeg}° · Azimut: ${sun.azDeg}° · Gölge Boyu: ~${sh.shadowLengthM} m`
+          : "Güneş ufuk altında (gece)";
+      }
+    }
   }
 
   function updateTravelRoutesLayer(ulasimData) {
@@ -1071,6 +1090,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <button type="button" id="btn-toggle-watch" class="btn ${isWatch ? "btn-primary" : "btn-ghost"} btn-sm">${isWatch ? "🔔 Takipte" : "🔕 Takip Et"}</button>
           <button type="button" id="btn-toggle-3d-mass" class="btn ${show3dBuilding ? "btn-primary" : "btn-ghost"} btn-sm">🏗️ 3B Kütle</button>
           <button type="button" id="btn-toggle-routes" class="btn ${showTravelRoutes ? "btn-primary" : "btn-ghost"} btn-sm">🛣️ Rotalar</button>
+          <button type="button" id="btn-add-compare" class="btn btn-ghost btn-sm">⚖️ Kıyasla</button>
         </div>
 
         ${
@@ -1231,6 +1251,19 @@ document.addEventListener("DOMContentLoaded", () => {
           <label style="display:flex;justify-content:space-between;"><span>3B Kütle Kat Adedi</span><b id="sim-kat-val">${currentKatAdedi} Kat</b></label>
           <input type="range" id="sim-kat" min="1" max="12" step="1" value="${currentKatAdedi}" style="width:100%;margin-bottom:6px;" />
           <div id="sim-imar-out" style="font-weight:700;color:var(--navy);"></div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong style="font-size:11.5px;color:var(--ink-2);">☀️ 3B Güneş &amp; Gölge Simülatörü</strong>
+              <select id="sun-season" style="padding:2px 6px;border:1px solid var(--line);border-radius:6px;font-size:11px;">
+                <option value="yaz" ${sunSeason === "yaz" ? "selected" : ""}>21 Haziran (Yaz)</option>
+                <option value="bahar" ${sunSeason === "bahar" ? "selected" : ""}>21 Mart (Ekinoks)</option>
+                <option value="kis" ${sunSeason === "kis" ? "selected" : ""}>21 Aralık (Kış)</option>
+              </select>
+            </div>
+            <label style="display:flex;justify-content:space-between;font-size:11.5px;"><span>Saat</span><b id="sun-hour-val">${String(sunHour).padStart(2, "0")}:00</b></label>
+            <input type="range" id="sun-hour" min="7" max="19" step="0.5" value="${sunHour}" style="width:100%;" />
+            <div id="sun-shadow-out" style="font-size:11px;color:var(--ink-3);margin-top:3px;"></div>
+          </div>
         </div>
 
         <div class="karne-card">
@@ -1537,8 +1570,43 @@ document.addEventListener("DOMContentLoaded", () => {
       simTaks.addEventListener("input", updateImarSim);
       simKaks.addEventListener("input", updateImarSim);
       simKat?.addEventListener("input", updateImarSim);
+      document.getElementById("sun-season")?.addEventListener("change", (e) => {
+        sunSeason = e.target.value;
+        updateImarSim();
+      });
+      document.getElementById("sun-hour")?.addEventListener("input", (e) => {
+        sunHour = Number(e.target.value || 14);
+        const hr = Math.floor(sunHour);
+        const mn = sunHour % 1 ? "30" : "00";
+        const el = document.getElementById("sun-hour-val");
+        if (el) el.textContent = `${String(hr).padStart(2, "0")}:${mn}`;
+        updateImarSim();
+      });
       updateImarSim();
     }
+
+    document.getElementById("btn-add-compare")?.addEventListener("click", () => {
+      try {
+        const list = JSON.parse(localStorage.getItem("saray_compare_list") || "[]");
+        const clean = Array.isArray(list) ? list.filter((x) => x.id !== enriched.id) : [];
+        clean.unshift({
+          id: enriched.id,
+          il: enriched.il,
+          ilce: enriched.ilce,
+          mahalle: enriched.mahalle,
+          ada: enriched.ada,
+          parsel: enriched.parsel,
+          alanM2: enriched.alanM2,
+          fiyatM2: enriched.fiyatM2,
+          taks: enriched.taks,
+          kaks: enriched.kaks,
+          egimYuzde: enriched.egimYuzde,
+          depremRiski: enriched.depremRiski
+        });
+        localStorage.setItem("saray_compare_list", JSON.stringify(clean.slice(0, 4)));
+        setStatus(`⚖️ Kıyaslama listesine eklendi (${Math.min(4, clean.length)}/4). Hesapla → Kıyasla sekmesinden karşılaştırın.`, "ok");
+      } catch {}
+    });
 
     document.getElementById("btn-toggle-fav")?.addEventListener("click", async () => {
       if (savedFavMap.has(enriched.id)) {
@@ -2390,6 +2458,14 @@ document.addEventListener("DOMContentLoaded", () => {
     map.addSource("live-parcel", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "live-parcel-fill", type: "fill", source: "live-parcel", paint: { "fill-color": "#F08A3C", "fill-opacity": 0.44 } });
     map.addLayer({ id: "live-parcel-line", type: "line", source: "live-parcel", paint: { "line-color": "#FFEDA0", "line-width": 4 } });
+
+    map.addSource("building-shadow-source", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: "building-shadow-fill",
+      type: "fill",
+      source: "building-shadow-source",
+      paint: { "fill-color": "#0f172a", "fill-opacity": 0.42 }
+    });
 
     map.addSource("building-3d-source", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({

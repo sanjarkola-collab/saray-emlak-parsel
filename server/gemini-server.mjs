@@ -97,7 +97,8 @@ const MIME = {
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
   ".csv": "text/csv; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8"
+  ".txt": "text/plain; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8"
 };
 
 const ROUTE_ALIASES = {
@@ -1401,7 +1402,119 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true, tip, skor, durum, notlar });
       }
 
-      return sendJson(res, 400, { error: "Geçersiz hesaplama tipi (lihkab | sgk_insaat | tiny_house)." });
+      if (tip === "hafriyat") {
+        const alanM2 = Math.max(50, Number(body.alanM2 || 1000));
+        const egimPct = Math.max(0, Math.min(60, Number(body.egimPct || 8)));
+        const bodrumKat = Math.max(0, Math.min(3, Number(body.bodrumKat ?? 1)));
+        const tabanM2 = Math.round(alanM2 * 0.35);
+        const ortalamaKaziDerinlikM = bodrumKat * 3.0 + (egimPct / 100) * 12;
+        const kaziM3 = Math.round(tabanM2 * Math.max(1.2, ortalamaKaziDerinlikM));
+        const dolguM3 = Math.round(kaziM3 * 0.22);
+        const istinatMetre = egimPct >= 7 ? Math.round(Math.sqrt(alanM2) * 1.4) : 0;
+        const hafriyatMaliyetTl = Math.round(kaziM3 * 340 + dolguM3 * 220);
+        const istinatMaliyetTl = Math.round(istinatMetre * 14500);
+        return sendJson(res, 200, {
+          ok: true,
+          tip,
+          alanM2,
+          egimPct,
+          bodrumKat,
+          kaziM3,
+          dolguM3,
+          istinatMetre,
+          hafriyatMaliyetTl,
+          istinatMaliyetTl,
+          toplamTl: hafriyatMaliyetTl + istinatMaliyetTl
+        });
+      }
+
+      if (tip === "kat_karsiligi") {
+        const alanM2 = Math.max(100, Number(body.alanM2 || 1200));
+        const kaks = Math.max(0.2, Math.min(5, Number(body.kaks || 1.5)));
+        const arsaSahibiPct = Math.max(15, Math.min(70, Number(body.arsaSahibiPct || 42)));
+        const daireM2 = Math.max(55, Number(body.daireM2 || 115));
+        const daireSatisTl = Math.max(1000000, Number(body.daireSatisTl || 4500000));
+        const toplamInsaatM2 = Math.round(alanM2 * kaks);
+        const toplamDaire = Math.max(1, Math.floor(toplamInsaatM2 / daireM2));
+        const arsaSahibiDaire = Math.max(1, Math.round((toplamDaire * arsaSahibiPct) / 100));
+        const muteahhitDaire = Math.max(0, toplamDaire - arsaSahibiDaire);
+        const arsaSahibiDegerTl = arsaSahibiDaire * daireSatisTl;
+        const muteahhitGelirTl = muteahhitDaire * daireSatisTl;
+        const tahminiInsaatMaliyetTl = Math.round(toplamInsaatM2 * 19500);
+        return sendJson(res, 200, {
+          ok: true,
+          tip,
+          alanM2,
+          kaks,
+          arsaSahibiPct,
+          toplamInsaatM2,
+          toplamDaire,
+          arsaSahibiDaire,
+          muteahhitDaire,
+          arsaSahibiDegerTl,
+          muteahhitGelirTl,
+          tahminiInsaatMaliyetTl
+        });
+      }
+
+      return sendJson(res, 400, { error: "Geçersiz hesaplama tipi (lihkab | sgk_insaat | tiny_house | hafriyat | kat_karsiligi)." });
+    }
+
+    // 30. Resmi Dilekçe Stüdyosu (İmar Çapı / 5403 / LİHKAB)
+    if (req.method === "POST" && urlPath === "/api/belge/dilekce") {
+      const body = parseJsonBody(await readBody(req));
+      const tur = String(body?.tur || "imar_capi");
+      const il = String(body?.il || "Amasya").trim();
+      const ilce = String(body?.ilce || "Merkez").trim();
+      const mahalle = String(body?.mahalle || "Hacı İlyas").trim();
+      const ada = String(body?.ada || "124").trim();
+      const parsel = String(body?.parsel || "12").trim();
+      const alanM2 = Number(body?.alanM2 || 1000);
+      const basvuranAd = String(body?.basvuranAd || "Taşınmaz Maliki / Vekili").trim();
+      const tarih = new Date().toLocaleDateString("tr-TR");
+
+      let kurum = `T.C. ${ilce.toUpperCase()} BELEDİYE BAŞKANLIĞINA (İmar ve Şehircilik Müdürlüğü)`;
+      let baslik = "İMAR DURUMU (ÇAP) TALEBİ DİLEKÇESİ";
+      let talep = `Yukarıda tapu bilgileri yazılı ${il} İli, ${ilce} İlçesi, ${mahalle} Mahallesi, ${ada} Ada ${parsel} Parsel numaralı (${alanM2.toLocaleString("tr-TR")} m²) taşınmaz için yürürlükteki imar planına göre TAKS, KAKS (emsal), yapı yaklaşma mesafeleri ve kat adedini gösterir resmi İmar Durumu Belgesi'nin (İmar Çapı) tarafıma verilmesini arz ederim.`;
+      let ekler = "1) Güncel Tapu Senedi / Web Tapu Kaydı\n2) Aplikasyon Krokisi (varsa)";
+
+      if (tur === "tarim_5403") {
+        kurum = `T.C. ${il.toUpperCase()} VALİLİĞİ İL TARIM VE ORMAN MÜDÜRLÜĞÜNE`;
+        baslik = "5403 SAYILI KANUN TARIMSAL NİTELİK / YAPI İZNİ GÖRÜŞ TALEBİ";
+        talep = `${il} İli, ${ilce} İlçesi, ${mahalle} Mahallesi, ${ada} Ada ${parsel} Parsel numaralı (${alanM2.toLocaleString("tr-TR")} m²) taşınmazın 5403 sayılı Toprak Koruma ve Arazi Kullanımı Kanunu kapsamındaki arazi sınıfının (Büyük Ova / Marjinal Tarım / Mutlak Tarım) ve tarımsal yapı (bağ evi / depo / sera) uygunluk görüşünün tarafıma bildirilmesini arz ederim.`;
+        ekler = "1) Tapu Kaydı\n2) Kadastro Çapı / Koordinatlı Kroki";
+      } else if (tur === "lihkab_aplikasyon") {
+        kurum = `${il.toUpperCase()} LİSANSLI HARİTA KADASTRO MÜHENDİSLİK BÜROSUNA (LİHKAB)`;
+        baslik = "PARSEL APLİKASYONU (YER GÖSTERME) BAŞVURUSU";
+        talep = `${il} İli, ${ilce} İlçesi, ${mahalle} Mahallesi, ${ada} Ada ${parsel} Parsel numaralı (${alanM2.toLocaleString("tr-TR")} m²) taşınmazın köşe noktalarının zeminde işaretlenmesi ve aplikasyon krokisinin düzenlenmesi hususunda gereğini arz ederim.`;
+        ekler = "1) Tapu Kaydı / Vekaletname (varsa)\n2) İletişim Bilgileri";
+      }
+
+      const metin = [
+        `${kurum}`,
+        ``,
+        `Konu: ${baslik}`,
+        `Tarih: ${tarih}`,
+        ``,
+        `TAPU BİLGİLERİ`,
+        `İl / İlçe / Mahalle : ${il} / ${ilce} / ${mahalle}`,
+        `Ada / Parsel / Alan  : ${ada} / ${parsel} (${alanM2.toLocaleString("tr-TR")} m²)`,
+        ``,
+        `TALEP`,
+        `${talep}`,
+        ``,
+        `EKLER`,
+        `${ekler}`,
+        ``,
+        `Saygılarımla,`,
+        `${basvuranAd}`,
+        ``,
+        `------------------------------------------------------------`,
+        `Hazırlayan Danışmanlık: Saray Emlak Gayrimenkul (Yetki Belge No: 0500073)`,
+        `Amasya Vergi Dairesi · Ofis Tel: (358) 212 25 05`
+      ].join("\n");
+
+      return sendJson(res, 200, { ok: true, tur, baslik, kurum, tarih, metin });
     }
   } catch (err) {
     const code = Number(err?.statusCode) || 500;

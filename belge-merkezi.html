@@ -56,6 +56,7 @@
           <button type="button" class="seg-tab" data-doc="tutanak">Yer Gösterme Tutanağı</button>
           <button type="button" class="seg-tab" data-doc="coklu-ajan">Çoklu Ajan AI Raporu</button>
           <button type="button" class="seg-tab" data-doc="canli-web">Canlı Web Sorgu</button>
+          <button type="button" class="seg-tab" data-doc="dilekce">Resmi Dilekçe Stüdyosu</button>
         </div>
         <a id="btn-csv" class="btn btn-ghost btn-sm" download>CSV İndir</a>
         <a id="btn-json" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer">JSON İndir</a>
@@ -641,6 +642,43 @@
         if (!cachedWeb) {
           runWebToolsForParcel(p);
         }
+      } else if (currentTab === "dilekce") {
+        preview.innerHTML = `
+          ${buildCorporateHeaderHtml("RESMİ DİLEKÇE STÜDYOSU", `SE-DLK-${p.ada}-${p.parsel}`, today)}
+          <div class="belge-toolbar no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="dlk-tur" style="padding:8px 10px;border-radius:8px;border:1px solid var(--line-2);">
+              <option value="imar_capi">Belediye İmar Çapı Talebi</option>
+              <option value="tarim_5403">İl Tarım 5403 Görüş Talebi</option>
+              <option value="lihkab_aplikasyon">LİHKAB Aplikasyon Başvurusu</option>
+            </select>
+            <input type="text" id="dlk-basvuran" value="Taşınmaz Maliki / Vekili" placeholder="Başvuran Adı" style="padding:8px 10px;border-radius:8px;border:1px solid var(--line-2);flex:1;min-width:180px;" />
+            <button type="button" id="btn-gen-dlk" class="btn btn-primary btn-sm">Dilekçeyi Oluştur</button>
+            <button type="button" id="btn-dl-dlk" class="btn btn-ghost btn-sm">.TXT İndir</button>
+          </div>
+          <pre id="dlk-output" style="white-space:pre-wrap;font-family:inherit;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:18px;font-size:13.5px;line-height:1.6;">Dilekçe hazırlanıyor...</pre>
+        `;
+        const genDlk = async () => {
+          const res = await fetch("/api/belge/dilekce", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tur: document.getElementById("dlk-tur").value,
+              il: p.il,
+              ilce: p.ilce,
+              mahalle: p.mahalle,
+              ada: p.ada,
+              parsel: p.parsel,
+              alanM2: p.alanM2,
+              basvuranAd: document.getElementById("dlk-basvuran").value
+            })
+          }).then((r) => r.json());
+          document.getElementById("dlk-output").textContent = res.metin || "";
+        };
+        document.getElementById("btn-gen-dlk")?.addEventListener("click", genDlk);
+        document.getElementById("btn-dl-dlk")?.addEventListener("click", () => {
+          downloadTextFile(`dilekce-${p.ada}-${p.parsel}.txt`, document.getElementById("dlk-output").textContent || "", "text/plain;charset=utf-8");
+        });
+        genDlk();
       }
     }
 

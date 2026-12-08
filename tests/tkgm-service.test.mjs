@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { TKGMService } from "../server/modules/tkgm-service.mjs";
+import { computeSunPosition, computeShadowPolygon } from "../js/lib/parcel-pro-tools.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -178,4 +179,49 @@ test("HTTP endpoints: /api/tkgm/sorgula-isim, /api/tkgm/toplu-sorgu & /api/hesap
     const ilceJson = await fetch(`${baseUrl}/api/tkgm/ilce/${encodeURIComponent(amasya.id)}`).then((r) => r.json());
     assert.ok(Array.isArray(ilceJson.items) && ilceJson.items.length >= 7);
   }
+});
+
+test("3D Sun/Shadow, Hafriyat, Kat Karsiligi, Dilekce & PWA manifest/sw", async () => {
+  const sun = computeSunPosition(40.6539, 35.8331, 14, "yaz");
+  assert.equal(sun.isDaylight, true);
+  assert.ok(sun.altDeg > 40);
+
+  const shadow = computeShadowPolygon(
+    [[35.832, 40.653], [35.833, 40.653], [35.833, 40.654], [35.832, 40.654], [35.832, 40.653]],
+    12.4,
+    sun.altDeg,
+    sun.azDeg
+  );
+  assert.ok(shadow.shadowLengthM > 0);
+  assert.equal(shadow.geojson.features.length, 1);
+
+  const haf = await fetch(`${baseUrl}/api/hesapla/pro`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tip: "hafriyat", alanM2: 1000, egimPct: 10, bodrumKat: 1 })
+  }).then((r) => r.json());
+  assert.equal(haf.ok, true);
+  assert.ok(haf.kaziM3 > 0 && haf.toplamTl > 0);
+
+  const kk = await fetch(`${baseUrl}/api/hesapla/pro`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tip: "kat_karsiligi", alanM2: 1200, kaks: 1.5, arsaSahibiPct: 42 })
+  }).then((r) => r.json());
+  assert.equal(kk.ok, true);
+  assert.ok(kk.toplamDaire > 0 && kk.arsaSahibiDaire > 0);
+
+  const dlk = await fetch(`${baseUrl}/api/belge/dilekce`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tur: "imar_capi", il: "Amasya", ilce: "Merkez", mahalle: "Hacı İlyas", ada: "124", parsel: "12", alanM2: 1420 })
+  }).then((r) => r.json());
+  assert.equal(dlk.ok, true);
+  assert.ok(dlk.metin.includes("Saray Emlak Gayrimenkul") && dlk.metin.includes("0500073"));
+  assert.ok(!/(?<!\d)[1-9]\d{10}(?!\d)/.test(dlk.metin));
+
+  const mfRes = await fetch(`${baseUrl}/manifest.webmanifest`);
+  assert.equal(mfRes.status, 200);
+  const swRes = await fetch(`${baseUrl}/sw.js`);
+  assert.equal(swRes.status, 200);
 });

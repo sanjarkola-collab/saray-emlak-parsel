@@ -6,6 +6,8 @@
   <title>Saray Emlak Gayrimenkul: Parsel Sorgu, İmar Planı ve Sanal Drone Videosu</title>
   <meta name="description" content="Saray Emlak Gayrimenkul ile ada parsel sorgulama, imar durumu, TAKS/KAKS, emsal fiyat analizi ve sanal drone videosu tek platformda." />
   <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#14305A" />
   <link rel="stylesheet" href="css/main.css" />
 </head>
 <body>
@@ -561,6 +563,7 @@
       }
     });
     initQuickTkgm();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   </script>
 </body>
 </html>

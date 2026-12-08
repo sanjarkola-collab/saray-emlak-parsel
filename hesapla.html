@@ -182,7 +182,41 @@ Amasya, Merkez, Hacı İlyas, 124, 12</textarea>
         </div>
         <div id="batch-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12.5px;overflow-x:auto;"></div>
       </section>
+
+      <!-- 9. Kat Karşılığı & Arsa Payı Simülatörü -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Kat Karşılığı &amp; Arsa Payı Simülatörü</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arsa Alanı (m²)</label><input type="number" id="kk-m2" value="1200" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">KAKS (Emsal)</label><input type="number" step="0.1" id="kk-kaks" value="1.5" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arsa Sahibi Oranı (%)</label><input type="number" id="kk-pct" value="42" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Ort. Daire Satış (₺)</label><input type="number" id="kk-satis" value="4500000" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+        </div>
+        <button type="button" id="btn-kk" class="btn btn-primary btn-sm">Kat Karşılığı Hesapla</button>
+        <div id="kk-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;"></div>
+      </section>
+
+      <!-- 10. Hafriyat Kübaj & İstinat Duvarı Maliyeti -->
+      <section class="card-surface" style="display:grid;gap:12px;">
+        <h2 style="margin:0;font-size:20px;">Hafriyat Kübaj &amp; İstinat Maliyeti</h2>
+        <div class="grid-2-resp" style="gap:10px;">
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Parsel Alanı (m²)</label><input type="number" id="haf-m2" value="1000" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+          <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Arazi Eğimi (%)</label><input type="number" step="0.5" id="haf-egim" value="10" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+        </div>
+        <div><label style="font-size:12px;font-weight:700;color:var(--ink-3);">Bodrum Kat Sayısı</label><input type="number" min="0" max="3" id="haf-bodrum" value="1" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--line-2);margin-top:4px;" /></div>
+        <button type="button" id="btn-haf" class="btn btn-primary btn-sm">Kübaj &amp; Maliyet Hesapla</button>
+        <div id="haf-out" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:13.5px;"></div>
+      </section>
     </div>
+
+    <!-- 11. Yan Yana Parsel Kıyaslama Tablosu -->
+    <section id="kiyasla" class="card-surface" style="margin-top:20px;display:grid;gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 style="margin:0;font-size:20px;">⚖️ Yan Yana Parsel Kıyaslama (En Fazla 4 Parsel)</h2>
+        <button type="button" id="btn-clear-compare" class="btn btn-ghost btn-sm">Listeyi Sıfırla</button>
+      </div>
+      <div id="compare-table-wrap" style="overflow-x:auto;"></div>
+    </section>
   </main>
 
   <script type="module">
@@ -354,6 +388,81 @@ Amasya, Merkez, Hacı İlyas, 124, 12</textarea>
     runLihkab();
     runSgk();
     runTinyHouse();
+
+    async function runKatKarsiligi() {
+      const res = await fetch("/api/hesapla/pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tip: "kat_karsiligi",
+          alanM2: Number(document.getElementById("kk-m2").value || 1200),
+          kaks: Number(document.getElementById("kk-kaks").value || 1.5),
+          arsaSahibiPct: Number(document.getElementById("kk-pct").value || 42),
+          daireSatisTl: Number(document.getElementById("kk-satis").value || 4500000)
+        })
+      }).then((r) => r.json());
+      document.getElementById("kk-out").innerHTML = `
+        <div>Toplam İnşaat: <b>${Number(res.toplamInsaatM2).toLocaleString("tr-TR")} m²</b> (≈ <b>${res.toplamDaire} Daire</b>)</div>
+        <div>Arsa Sahibi Payı: <b>${res.arsaSahibiDaire} Daire</b> (≈ ${formatTRY(res.arsaSahibiDegerTl)})</div>
+        <div>Müteahhit Payı: <b>${res.muteahhitDaire} Daire</b> (Tahmini İnşaat Maliyeti: ${formatTRY(res.tahminiInsaatMaliyetTl)})</div>
+      `;
+    }
+
+    async function runHafriyat() {
+      const res = await fetch("/api/hesapla/pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tip: "hafriyat",
+          alanM2: Number(document.getElementById("haf-m2").value || 1000),
+          egimPct: Number(document.getElementById("haf-egim").value || 10),
+          bodrumKat: Number(document.getElementById("haf-bodrum").value || 1)
+        })
+      }).then((r) => r.json());
+      document.getElementById("haf-out").innerHTML = `
+        <div>Tahmini Kazı / Dolgu: <b>${res.kaziM3.toLocaleString("tr-TR")} m³</b> / <b>${res.dolguM3.toLocaleString("tr-TR")} m³</b></div>
+        <div>İstinat Duvarı İhtiyacı: <b>${res.istinatMetre} m</b> (${formatTRY(res.istinatMaliyetTl)})</div>
+        <div style="color:var(--navy);margin-top:4px;">Toplam Zemin Hazırlık Bütçesi: <b>${formatTRY(res.toplamTl)}</b></div>
+      `;
+    }
+
+    function renderCompareTable() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem("saray_compare_list") || "[]"); } catch {}
+      if (!Array.isArray(list) || !list.length) {
+        list = [
+          { id: "amasya-merkez-124-12", il: "Amasya", ilce: "Merkez", mahalle: "Hacı İlyas", ada: "124", parsel: "12", alanM2: 1420, fiyatM2: 14500, taks: 0.35, kaks: 1.4, egimYuzde: 4.2, depremRiski: "Orta" },
+          { id: "amasya-merzifon-310-7", il: "Amasya", ilce: "Merzifon", mahalle: "Bahçelievler", ada: "310", parsel: "7", alanM2: 2650, fiyatM2: 9800, taks: 0.30, kaks: 1.2, egimYuzde: 3.1, depremRiski: "2. Derece" }
+        ];
+      }
+      const wrap = document.getElementById("compare-table-wrap");
+      wrap.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:var(--paper);">
+              <th style="padding:8px;text-align:left;border-bottom:1px solid var(--line);">Kriter</th>
+              ${list.map((p) => `<th style="padding:8px;text-align:left;border-bottom:1px solid var(--line);">${escHtml(p.il)}/${escHtml(p.ilce)}<br/><small>${escHtml(p.ada)}/${escHtml(p.parsel)}</small></th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:7px;border-bottom:1px solid var(--line);">Alan</td>${list.map((p) => `<td style="padding:7px;border-bottom:1px solid var(--line);"><b>${Number(p.alanM2 || 0).toLocaleString("tr-TR")} m²</b></td>`).join("")}</tr>
+            <tr><td style="padding:7px;border-bottom:1px solid var(--line);">Birim Fiyat</td>${list.map((p) => `<td style="padding:7px;border-bottom:1px solid var(--line);"><b>${Number(p.fiyatM2 || 0).toLocaleString("tr-TR")} ₺/m²</b></td>`).join("")}</tr>
+            <tr><td style="padding:7px;border-bottom:1px solid var(--line);">TAKS / KAKS</td>${list.map((p) => `<td style="padding:7px;border-bottom:1px solid var(--line);">${p.taks || "-"} / ${p.kaks || "-"}</td>`).join("")}</tr>
+            <tr><td style="padding:7px;border-bottom:1px solid var(--line);">Eğim / Risk</td>${list.map((p) => `<td style="padding:7px;border-bottom:1px solid var(--line);">%${p.egimYuzde ?? "-"} · ${escHtml(p.depremRiski || "-")}</td>`).join("")}</tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById("btn-kk")?.addEventListener("click", runKatKarsiligi);
+    document.getElementById("btn-haf")?.addEventListener("click", runHafriyat);
+    document.getElementById("btn-clear-compare")?.addEventListener("click", () => {
+      localStorage.removeItem("saray_compare_list");
+      renderCompareTable();
+    });
+    runKatKarsiligi();
+    runHafriyat();
+    renderCompareTable();
   </script>
 </body>
 </html>
